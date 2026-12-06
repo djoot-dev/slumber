@@ -213,13 +213,15 @@ enum SleepPredictionEngine {
         var nightDurations: [WeightedSample] = []
 
         for event in completedSleeps {
-            let duration = event.duration(at: referenceDate)
+            let netDuration = event.duration(at: referenceDate)
             let weight = recencyWeight(for: event.startTime, relativeTo: referenceDate)
-            let sample = WeightedSample(value: duration, weight: weight)
-            if isNightSleepStart(event.startTime, duration: duration, calendar: calendar) {
-                nightDurations.append(sample)
+            if isNightSleepStart(event.startTime, duration: netDuration, calendar: calendar) {
+                // Anchor night sleep duration to wall-clock span (bedtime to morning wake)
+                // so middle-of-the-night pauses don't pull the learned wake time earlier.
+                let wallClockSpan = event.endTime.map { max(0, $0.timeIntervalSince(event.startTime)) } ?? netDuration
+                nightDurations.append(WeightedSample(value: wallClockSpan, weight: weight))
             } else {
-                napDurations.append(sample)
+                napDurations.append(WeightedSample(value: netDuration, weight: weight))
             }
         }
 
@@ -289,7 +291,8 @@ enum SleepPredictionEngine {
                 calendar: calendar
             )
             let expected = isNight ? typicalNight : typicalNap
-            let target = activeSleep.effectiveTimerStartDate.addingTimeInterval(expected.value)
+            let anchorStart = isNight ? activeSleep.startTime : activeSleep.effectiveTimerStartDate
+            let target = anchorStart.addingTimeInterval(expected.value)
             let clampedTarget = max(referenceDate.addingTimeInterval(5 * 60), target)
             let windowStart = max(referenceDate, clampedTarget.addingTimeInterval(-expected.spread))
             let windowEnd = clampedTarget.addingTimeInterval(expected.spread)
