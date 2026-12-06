@@ -590,6 +590,7 @@ struct ContentView: View {
         do {
             try await TrackingManager.shared.toggleEvent(type: .sleep)
             WidgetCenter.shared.reloadAllTimelines()
+            ControlCenter.shared.reloadAllControls()
             lastRefreshDate = Date()
         } catch {
             errorMessage = error.localizedDescription
@@ -604,6 +605,7 @@ struct ContentView: View {
         do {
             try await TrackingManager.shared.togglePause(type: .sleep)
             WidgetCenter.shared.reloadAllTimelines()
+            ControlCenter.shared.reloadAllControls()
             lastRefreshDate = Date()
         } catch {
             errorMessage = error.localizedDescription
@@ -614,6 +616,7 @@ struct ContentView: View {
         do {
             try await TrackingManager.shared.deleteEvent(event)
             WidgetCenter.shared.reloadAllTimelines()
+            ControlCenter.shared.reloadAllControls()
             lastRefreshDate = Date()
         } catch {
             errorMessage = error.localizedDescription

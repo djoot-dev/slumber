@@ -11,6 +11,7 @@ struct ToggleSleepIntent: AppIntent, LiveActivityIntent {
     func perform() async throws -> some IntentResult {
         try await TrackingManager.shared.toggleEvent(type: .sleep)
         WidgetCenter.shared.reloadAllTimelines()
+        ControlCenter.shared.reloadAllControls()
         return .result()
     }
 }
@@ -25,6 +26,29 @@ struct TogglePauseSleepIntent: AppIntent, LiveActivityIntent {
     func perform() async throws -> some IntentResult {
         try await TrackingManager.shared.togglePause(type: .sleep)
         WidgetCenter.shared.reloadAllTimelines()
+        ControlCenter.shared.reloadAllControls()
+        return .result()
+    }
+}
+
+/// Starts or stops sleep tracking from a Control Center toggle.
+struct SetSleepStateIntent: SetValueIntent {
+    static let title: LocalizedStringResource = "Set Sleep Tracking"
+    static let description = IntentDescription("Starts or stops tracking a sleep session.")
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "Sleeping")
+    var value: Bool
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        let activeSleep = try await TrackingManager.shared.fetchActiveEvent(type: .sleep)
+        let isCurrentlySleeping = activeSleep != nil
+        if value != isCurrentlySleeping {
+            try await TrackingManager.shared.toggleEvent(type: .sleep)
+        }
+        WidgetCenter.shared.reloadAllTimelines()
+        ControlCenter.shared.reloadAllControls()
         return .result()
     }
 }

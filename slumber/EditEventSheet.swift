@@ -337,6 +337,7 @@ struct EditEventSheet: View {
                 endTime: endTime
             )
             WidgetCenter.shared.reloadAllTimelines()
+            ControlCenter.shared.reloadAllControls()
             dismiss()
         } catch {
             errorMessage = error.localizedDescription
@@ -351,6 +352,7 @@ struct EditEventSheet: View {
         do {
             try await TrackingManager.shared.deleteEvent(event)
             WidgetCenter.shared.reloadAllTimelines()
+            ControlCenter.shared.reloadAllControls()
             dismiss()
         } catch {
             errorMessage = error.localizedDescription
