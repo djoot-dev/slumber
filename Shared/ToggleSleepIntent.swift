@@ -32,7 +32,7 @@ struct TogglePauseSleepIntent: AppIntent, LiveActivityIntent {
 }
 
 /// Starts or stops sleep tracking from a Control Center toggle.
-struct SetSleepStateIntent: SetValueIntent {
+struct SetSleepStateIntent: SetValueIntent, LiveActivityIntent {
     static let title: LocalizedStringResource = "Set Sleep Tracking"
     static let description = IntentDescription("Starts or stops tracking a sleep session.")
     static let openAppWhenRun: Bool = false
