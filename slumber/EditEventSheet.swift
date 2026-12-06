@@ -28,12 +28,13 @@ struct EditEventSheet: View {
     }
 
     private var durationSummary: String {
-        let effectiveEnd = endTime ?? Date()
-        let interval = effectiveEnd.timeIntervalSince(startTime)
-        if interval < 0 {
+        let effectiveEnd = endTime ?? event.pausedAt ?? Date()
+        let rawInterval = effectiveEnd.timeIntervalSince(startTime)
+        if rawInterval < 0 {
             return "Invalid range"
         }
-        return SleepFormatting.formatDuration(interval)
+        let netInterval = max(0, rawInterval - event.totalPausedDuration)
+        return SleepFormatting.formatDuration(netInterval)
     }
 
     var body: some View {
@@ -102,7 +103,7 @@ struct EditEventSheet: View {
     private var durationBanner: some View {
         HStack {
             VStack(alignment: .leading, spacing: 4) {
-                Text(endTime == nil ? "Ongoing Duration" : "Total Duration")
+                Text(endTime == nil ? (event.isPaused ? "Paused Duration" : "Ongoing Duration") : "Total Duration")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(SlumberTheme.textSecondary)
 
@@ -115,7 +116,7 @@ struct EditEventSheet: View {
             Spacer()
 
             if endTime == nil {
-                Text("ACTIVE")
+                Text(event.isPaused ? "PAUSED" : "ACTIVE")
                     .font(.caption.weight(.bold))
                     .foregroundStyle(SlumberTheme.amber)
                     .padding(.horizontal, 10)

@@ -14,3 +14,17 @@ struct ToggleSleepIntent: AppIntent, LiveActivityIntent {
         return .result()
     }
 }
+
+/// Pauses or resumes the active sleep tracking session and reloads all widget timelines.
+struct TogglePauseSleepIntent: AppIntent, LiveActivityIntent {
+    static let title: LocalizedStringResource = "Pause or Resume Sleep"
+    static let description = IntentDescription("Pauses or resumes the currently active sleep session.")
+    static let openAppWhenRun: Bool = false
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        try await TrackingManager.shared.togglePause(type: .sleep)
+        WidgetCenter.shared.reloadAllTimelines()
+        return .result()
+    }
+}

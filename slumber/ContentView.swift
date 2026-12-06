@@ -29,16 +29,21 @@ struct ContentView: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(spacing: 20) {
-                    heroStatusCard
-                    todaySummaryCard
-                    recentHistorySection
-                }
-                .padding(.horizontal, 16)
-                .padding(.top, 12)
-                .padding(.bottom, 32)
+            List {
+                heroStatusCard
+                    .slumberListRow(insets: EdgeInsets(top: 12, leading: 16, bottom: 10, trailing: 16))
+
+                todaySummaryCard
+                    .slumberListRow(insets: EdgeInsets(top: 10, leading: 16, bottom: 10, trailing: 16))
+
+                recentHistoryHeader
+                    .slumberListRow(insets: EdgeInsets(top: 10, leading: 20, bottom: 7, trailing: 16))
+
+                recentHistoryRows
             }
+            .listStyle(.plain)
+            .scrollContentBackground(.hidden)
+            .environment(\.defaultMinListRowHeight, 1)
             .background(SlumberTheme.background.ignoresSafeArea())
             .navigationTitle("Slumber")
             .navigationBarTitleDisplayMode(.large)
@@ -71,11 +76,11 @@ struct ContentView: View {
     private var heroStatusCard: some View {
         VStack(alignment: .leading, spacing: 20) {
             HStack(spacing: 10) {
-                Image(systemName: activeSleep != nil ? "moon.zzz.fill" : "sun.horizon.fill")
+                Image(systemName: heroStatusIcon)
                     .font(.title3.weight(.semibold))
                     .foregroundStyle(SlumberTheme.amber)
 
-                Text(activeSleep != nil ? "Sleeping" : "Awake")
+                Text(heroStatusTitle)
                     .font(.headline.weight(.semibold))
                     .foregroundStyle(SlumberTheme.amber)
 
@@ -89,14 +94,32 @@ struct ContentView: View {
             }
 
             if let activeSleep {
-                TimelineView(.periodic(from: .now, by: 1)) { context in
-                    Text(SleepFormatting.formatLiveTimer(from: activeSleep.startTime, to: context.date))
-                        .font(.system(size: 54, weight: .bold, design: .rounded))
-                        .monospacedDigit()
-                        .foregroundStyle(SlumberTheme.amber)
-                        .minimumScaleFactor(0.7)
-                        .lineLimit(1)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                if activeSleep.isPaused {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(SleepFormatting.formatLiveTimer(duration: activeSleep.duration()))
+                            .font(.system(size: 54, weight: .bold, design: .rounded))
+                            .monospacedDigit()
+                            .foregroundStyle(SlumberTheme.amber.opacity(0.65))
+                            .minimumScaleFactor(0.7)
+                            .lineLimit(1)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+
+                        if let pausedAt = activeSleep.pausedAt {
+                            Text("Paused at \(pausedAt.formatted(date: .omitted, time: .shortened))")
+                                .font(.subheadline)
+                                .foregroundStyle(SlumberTheme.textSecondary)
+                        }
+                    }
+                } else {
+                    TimelineView(.periodic(from: .now, by: 1)) { context in
+                        Text(SleepFormatting.formatLiveTimer(duration: activeSleep.duration(at: context.date)))
+                            .font(.system(size: 54, weight: .bold, design: .rounded))
+                            .monospacedDigit()
+                            .foregroundStyle(SlumberTheme.amber)
+                            .minimumScaleFactor(0.7)
+                            .lineLimit(1)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
                 }
             } else {
                 TimelineView(.periodic(from: .now, by: 60)) { context in
@@ -123,36 +146,92 @@ struct ContentView: View {
                 }
             }
 
-            Button {
-                Task {
-                    await toggleSleep()
-                }
-            } label: {
-                HStack(spacing: 10) {
-                    Image(systemName: activeSleep != nil ? "sunrise.fill" : "moon.fill")
-                        .font(.title3.weight(.semibold))
-                    Text(activeSleep != nil ? "Wake Up" : "Start Sleep")
-                        .font(.title3.weight(.bold))
-                }
-                .foregroundStyle(activeSleep != nil ? SlumberTheme.amber : SlumberTheme.background)
-                .frame(maxWidth: .infinity)
-                .frame(minHeight: 64)
-                .background(
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .fill(activeSleep != nil ? SlumberTheme.amberTint : SlumberTheme.amber)
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .strokeBorder(
-                            activeSleep != nil ? SlumberTheme.amberBorder : Color.clear,
-                            lineWidth: 1.5
+            if let activeSleep {
+                HStack(spacing: 12) {
+                    Button {
+                        Task {
+                            await togglePause()
+                        }
+                    } label: {
+                        HStack(spacing: 8) {
+                            Image(systemName: activeSleep.isPaused ? "play.fill" : "pause.fill")
+                                .font(.title3.weight(.semibold))
+                            Text(activeSleep.isPaused ? "Resume" : "Pause")
+                                .font(.title3.weight(.bold))
+                        }
+                        .foregroundStyle(activeSleep.isPaused ? SlumberTheme.background : SlumberTheme.amber)
+                        .frame(maxWidth: .infinity)
+                        .frame(minHeight: 64)
+                        .background(
+                            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                                .fill(activeSleep.isPaused ? SlumberTheme.amber : SlumberTheme.elevatedControl)
                         )
-                )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                                .strokeBorder(
+                                    activeSleep.isPaused ? Color.clear : SlumberTheme.amberBorder,
+                                    lineWidth: 1.5
+                                )
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(isToggling)
+                    .opacity(isToggling ? 0.65 : 1)
+                    .sensoryFeedback(.impact(weight: .light), trigger: activeSleep.isPaused)
+
+                    Button {
+                        Task {
+                            await toggleSleep()
+                        }
+                    } label: {
+                        HStack(spacing: 8) {
+                            Image(systemName: "sunrise.fill")
+                                .font(.title3.weight(.semibold))
+                            Text("Wake Up")
+                                .font(.title3.weight(.bold))
+                        }
+                        .foregroundStyle(SlumberTheme.amber)
+                        .frame(maxWidth: .infinity)
+                        .frame(minHeight: 64)
+                        .background(
+                            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                                .fill(SlumberTheme.amberTint)
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                                .strokeBorder(SlumberTheme.amberBorder, lineWidth: 1.5)
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(isToggling)
+                    .opacity(isToggling ? 0.65 : 1)
+                    .sensoryFeedback(.impact(weight: .medium), trigger: activeSleep.id)
+                }
+            } else {
+                Button {
+                    Task {
+                        await toggleSleep()
+                    }
+                } label: {
+                    HStack(spacing: 10) {
+                        Image(systemName: "moon.fill")
+                            .font(.title3.weight(.semibold))
+                        Text("Start Sleep")
+                            .font(.title3.weight(.bold))
+                    }
+                    .foregroundStyle(SlumberTheme.background)
+                    .frame(maxWidth: .infinity)
+                    .frame(minHeight: 64)
+                    .background(
+                        RoundedRectangle(cornerRadius: 18, style: .continuous)
+                            .fill(SlumberTheme.amber)
+                    )
+                }
+                .buttonStyle(.plain)
+                .disabled(isToggling)
+                .opacity(isToggling ? 0.65 : 1)
+                .sensoryFeedback(.impact(weight: .medium), trigger: activeSleep?.id)
             }
-            .buttonStyle(.plain)
-            .disabled(isToggling)
-            .opacity(isToggling ? 0.65 : 1)
-            .sensoryFeedback(.impact(weight: .medium), trigger: activeSleep?.id)
         }
         .padding(20)
         .background(
@@ -166,6 +245,16 @@ struct ContentView: View {
                     lineWidth: 1
                 )
         )
+    }
+
+    private var heroStatusIcon: String {
+        guard let activeSleep else { return "sun.horizon.fill" }
+        return activeSleep.isPaused ? "pause.circle.fill" : "moon.zzz.fill"
+    }
+
+    private var heroStatusTitle: String {
+        guard let activeSleep else { return "Awake" }
+        return activeSleep.isPaused ? "Paused" : "Sleeping"
     }
 
     // MARK: - Today's Summary
@@ -231,47 +320,61 @@ struct ContentView: View {
 
     // MARK: - Recent History
 
-    private var recentHistorySection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Recent History")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(SlumberTheme.textSecondary)
-                .padding(.horizontal, 4)
+    private var recentHistoryHeader: some View {
+        Text("Recent History")
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(SlumberTheme.textSecondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
 
-            if sleepEvents.isEmpty {
-                VStack(spacing: 10) {
-                    Image(systemName: "moon.zzz")
-                        .font(.title)
-                        .foregroundStyle(SlumberTheme.amber.opacity(0.6))
-                    Text("No sleep sessions yet")
-                        .font(.headline)
-                        .foregroundStyle(SlumberTheme.textPrimary)
-                    Text("Tap Start Sleep above to log your first session.")
-                        .font(.subheadline)
-                        .foregroundStyle(SlumberTheme.textSecondary)
-                        .multilineTextAlignment(.center)
+    @ViewBuilder
+    private var recentHistoryRows: some View {
+        if sleepEvents.isEmpty {
+            VStack(spacing: 10) {
+                Image(systemName: "moon.zzz")
+                    .font(.title)
+                    .foregroundStyle(SlumberTheme.amber.opacity(0.6))
+                Text("No sleep sessions yet")
+                    .font(.headline)
+                    .foregroundStyle(SlumberTheme.textPrimary)
+                Text("Tap Start Sleep above to log your first session.")
+                    .font(.subheadline)
+                    .foregroundStyle(SlumberTheme.textSecondary)
+                    .multilineTextAlignment(.center)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 32)
+            .padding(.horizontal, 16)
+            .background(
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .fill(SlumberTheme.cardBackground)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .strokeBorder(SlumberTheme.cardBorder, lineWidth: 1)
+            )
+            .slumberListRow(insets: EdgeInsets(top: 5, leading: 16, bottom: 32, trailing: 16))
+        } else {
+            ForEach(sleepEvents) { event in
+                let isLast = event.id == sleepEvents.last?.id
+                Button {
+                    selectedEvent = event
+                } label: {
+                    SleepHistoryRow(event: event)
                 }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 32)
-                .padding(.horizontal, 16)
-                .background(
-                    RoundedRectangle(cornerRadius: 20, style: .continuous)
-                        .fill(SlumberTheme.cardBackground)
+                .buttonStyle(.plain)
+                .slumberListRow(
+                    insets: EdgeInsets(top: 5, leading: 16, bottom: isLast ? 32 : 5, trailing: 16)
                 )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 20, style: .continuous)
-                        .strokeBorder(SlumberTheme.cardBorder, lineWidth: 1)
-                )
-            } else {
-                LazyVStack(spacing: 10) {
-                    ForEach(sleepEvents) { event in
-                        Button {
-                            selectedEvent = event
-                        } label: {
-                            SleepHistoryRow(event: event)
+                .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                    Button(role: .destructive) {
+                        Task {
+                            await deleteSleep(event)
                         }
-                        .buttonStyle(.plain)
+                    } label: {
+                        Label("Delete", systemImage: "trash")
                     }
+                    .tint(SlumberTheme.destructive)
                 }
             }
         }
@@ -293,6 +396,30 @@ struct ContentView: View {
         }
     }
 
+    private func togglePause() async {
+        guard !isToggling else { return }
+        isToggling = true
+        defer { isToggling = false }
+
+        do {
+            try await TrackingManager.shared.togglePause(type: .sleep)
+            WidgetCenter.shared.reloadAllTimelines()
+            lastRefreshDate = Date()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    private func deleteSleep(_ event: TrackingEvent) async {
+        do {
+            try await TrackingManager.shared.deleteEvent(event)
+            WidgetCenter.shared.reloadAllTimelines()
+            lastRefreshDate = Date()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
     private func refreshExternalChanges() async {
         // Trigger a fresh fetch from TrackingManager so widget/Live Activity updates are reflected.
         _ = try? await TrackingManager.shared.fetchActiveEvent(type: .sleep)
@@ -306,10 +433,11 @@ struct ContentView: View {
         var sessionCount = 0
 
         for event in sleepEvents {
-            let effectiveEnd = event.endTime ?? referenceDate
+            let effectiveEnd = event.endTime ?? event.pausedAt ?? referenceDate
             let clampedStart = max(event.startTime, startOfToday)
             let clampedEnd = min(effectiveEnd, referenceDate)
-            let overlap = clampedEnd.timeIntervalSince(clampedStart)
+            let rawOverlap = clampedEnd.timeIntervalSince(clampedStart)
+            let overlap = min(rawOverlap, event.duration(at: referenceDate))
 
             if overlap > 0 {
                 totalDuration += overlap
@@ -334,7 +462,7 @@ private struct SleepHistoryRow: View {
                 Circle()
                     .fill(SlumberTheme.amberTint)
                     .frame(width: 42, height: 42)
-                Image(systemName: event.isActive ? "moon.zzz.fill" : "moon.fill")
+                Image(systemName: event.isPaused ? "pause.circle.fill" : (event.isActive ? "moon.zzz.fill" : "moon.fill"))
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(SlumberTheme.amber)
             }
@@ -346,7 +474,7 @@ private struct SleepHistoryRow: View {
                         .foregroundStyle(SlumberTheme.textPrimary)
 
                     if event.isActive {
-                        Text("LIVE")
+                        Text(event.isPaused ? "PAUSED" : "LIVE")
                             .font(.caption2.weight(.bold))
                             .foregroundStyle(SlumberTheme.amber)
                             .padding(.horizontal, 6)
@@ -397,12 +525,20 @@ private struct SleepHistoryRow: View {
             let end = endTime.formatted(date: .omitted, time: .shortened)
             return "\(start) – \(end)"
         }
-        return "\(start) – Ongoing"
+        return event.isPaused ? "\(start) – Paused" : "\(start) – Ongoing"
     }
 
     private var durationText: String {
-        let end = event.endTime ?? Date()
-        return SleepFormatting.formatDuration(end.timeIntervalSince(event.startTime))
+        SleepFormatting.formatDuration(event.duration())
+    }
+}
+
+private extension View {
+    func slumberListRow(insets: EdgeInsets) -> some View {
+        self
+            .listRowInsets(insets)
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
     }
 }
 

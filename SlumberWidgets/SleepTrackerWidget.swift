@@ -7,6 +7,9 @@ import WidgetKit
 struct SleepTrackerEntry: TimelineEntry {
     let date: Date
     let activeSleepStart: Date?
+    let effectiveTimerStartDate: Date?
+    let isPaused: Bool
+    let pausedElapsedSeconds: Int?
     let lastSleepEnd: Date?
 
     var isSleeping: Bool {
@@ -21,6 +24,9 @@ struct SleepTrackerProvider: TimelineProvider {
         SleepTrackerEntry(
             date: .now,
             activeSleepStart: nil,
+            effectiveTimerStartDate: nil,
+            isPaused: false,
+            pausedElapsedSeconds: nil,
             lastSleepEnd: .now.addingTimeInterval(-80 * 60)
         )
     }
@@ -63,6 +69,9 @@ struct SleepTrackerProvider: TimelineProvider {
                 return SleepTrackerEntry(
                     date: entryDate,
                     activeSleepStart: nil,
+                    effectiveTimerStartDate: nil,
+                    isPaused: false,
+                    pausedElapsedSeconds: nil,
                     lastSleepEnd: lastSleepEnd
                 )
             }
@@ -76,9 +85,15 @@ struct SleepTrackerProvider: TimelineProvider {
     private func fetchCurrentEntry(at date: Date) async -> SleepTrackerEntry {
         do {
             if let activeSleep = try await TrackingManager.shared.fetchActiveEvent(type: .sleep) {
+                let pausedSeconds: Int? = activeSleep.isPaused
+                    ? Int(activeSleep.duration(at: activeSleep.pausedAt ?? date))
+                    : nil
                 return SleepTrackerEntry(
                     date: date,
                     activeSleepStart: activeSleep.startTime,
+                    effectiveTimerStartDate: activeSleep.effectiveTimerStartDate,
+                    isPaused: activeSleep.isPaused,
+                    pausedElapsedSeconds: pausedSeconds,
                     lastSleepEnd: nil
                 )
             }
@@ -88,12 +103,18 @@ struct SleepTrackerProvider: TimelineProvider {
             return SleepTrackerEntry(
                 date: date,
                 activeSleepStart: nil,
+                effectiveTimerStartDate: nil,
+                isPaused: false,
+                pausedElapsedSeconds: nil,
                 lastSleepEnd: lastSleepEnd
             )
         } catch {
             return SleepTrackerEntry(
                 date: date,
                 activeSleepStart: nil,
+                effectiveTimerStartDate: nil,
+                isPaused: false,
+                pausedElapsedSeconds: nil,
                 lastSleepEnd: nil
             )
         }
@@ -139,11 +160,15 @@ struct SleepTrackerWidgetEntryView: View {
 
             Spacer(minLength: 0)
 
-            if let startTime = entry.activeSleepStart {
-                Text(startTime, style: .timer)
+            if entry.isSleeping {
+                sleepTimerText
                     .font(.system(size: 26, weight: .semibold, design: .rounded))
                     .monospacedDigit()
-                    .foregroundStyle(SleepWidgetTheme.amber)
+                    .foregroundStyle(
+                        entry.isPaused
+                            ? SleepWidgetTheme.amber.opacity(0.7)
+                            : SleepWidgetTheme.amber
+                    )
                     .minimumScaleFactor(0.75)
                     .lineLimit(1)
             } else {
@@ -156,7 +181,14 @@ struct SleepTrackerWidgetEntryView: View {
 
             Spacer(minLength: 0)
 
-            toggleButton(compact: false)
+            if entry.isSleeping {
+                HStack(spacing: 6) {
+                    pauseResumeIconButton
+                    toggleButton(compact: false)
+                }
+            } else {
+                toggleButton(compact: false)
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .padding(2)
@@ -172,10 +204,14 @@ struct SleepTrackerWidgetEntryView: View {
                 Spacer(minLength: 0)
 
                 if let startTime = entry.activeSleepStart {
-                    Text(startTime, style: .timer)
+                    sleepTimerText
                         .font(.system(size: 32, weight: .semibold, design: .rounded))
                         .monospacedDigit()
-                        .foregroundStyle(SleepWidgetTheme.amber)
+                        .foregroundStyle(
+                            entry.isPaused
+                                ? SleepWidgetTheme.amber.opacity(0.7)
+                                : SleepWidgetTheme.amber
+                        )
                         .minimumScaleFactor(0.75)
                         .lineLimit(1)
 
@@ -204,8 +240,16 @@ struct SleepTrackerWidgetEntryView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
-            toggleButton(compact: false)
+            if entry.isSleeping {
+                VStack(spacing: 8) {
+                    pauseResumeButton
+                    toggleButton(compact: false)
+                }
                 .frame(width: 124)
+            } else {
+                toggleButton(compact: false)
+                    .frame(width: 124)
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding(2)
@@ -216,10 +260,10 @@ struct SleepTrackerWidgetEntryView: View {
     private var accessoryRectangularView: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 4) {
-                Image(systemName: entry.isSleeping ? "moon.zzz.fill" : "sun.horizon.fill")
+                Image(systemName: statusSymbol)
                     .font(.caption2)
-                if let startTime = entry.activeSleepStart {
-                    Text(startTime, style: .timer)
+                if entry.isSleeping {
+                    sleepTimerText
                         .font(.headline.monospacedDigit())
                 } else {
                     Text(awakeSummaryText)
@@ -241,18 +285,80 @@ struct SleepTrackerWidgetEntryView: View {
 
     // MARK: Shared Subviews
 
+    @ViewBuilder
+    private var sleepTimerText: some View {
+        if entry.isPaused, let seconds = entry.pausedElapsedSeconds {
+            Text(Self.formatTimer(seconds: seconds))
+        } else if let timerStart = entry.effectiveTimerStartDate ?? entry.activeSleepStart {
+            Text(timerStart, style: .timer)
+        }
+    }
+
+    private var statusSymbol: String {
+        guard entry.isSleeping else { return "sun.horizon.fill" }
+        return entry.isPaused ? "pause.circle.fill" : "moon.zzz.fill"
+    }
+
+    private var statusTitle: String {
+        guard entry.isSleeping else { return "Awake" }
+        return entry.isPaused ? "Paused" : "Sleeping"
+    }
+
     private var statusHeader: some View {
         HStack(spacing: 6) {
-            Image(systemName: entry.isSleeping ? "moon.zzz.fill" : "sun.horizon.fill")
+            Image(systemName: statusSymbol)
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(SleepWidgetTheme.amber)
 
-            Text(entry.isSleeping ? "Sleeping" : "Awake")
+            Text(statusTitle)
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(SleepWidgetTheme.amber.opacity(0.9))
                 .textCase(.uppercase)
                 .tracking(0.6)
         }
+    }
+
+    private var pauseResumeButton: some View {
+        Button(intent: TogglePauseSleepIntent()) {
+            HStack(spacing: 6) {
+                Image(systemName: entry.isPaused ? "play.fill" : "pause.fill")
+                    .font(.caption.weight(.semibold))
+                Text(entry.isPaused ? "Resume" : "Pause")
+                    .font(.subheadline.weight(.semibold))
+            }
+            .foregroundStyle(SleepWidgetTheme.amber)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 9)
+            .padding(.horizontal, 10)
+            .background(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(SleepWidgetTheme.surfaceFill)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(SleepWidgetTheme.surfaceBorder, lineWidth: 1)
+            )
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var pauseResumeIconButton: some View {
+        Button(intent: TogglePauseSleepIntent()) {
+            Image(systemName: entry.isPaused ? "play.fill" : "pause.fill")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(SleepWidgetTheme.amber)
+                .frame(width: 36)
+                .padding(.vertical, 9)
+                .background(
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill(SleepWidgetTheme.surfaceFill)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .strokeBorder(SleepWidgetTheme.surfaceBorder, lineWidth: 1)
+                )
+        }
+        .buttonStyle(.plain)
     }
 
     private func toggleButton(compact: Bool) -> some View {
@@ -307,6 +413,17 @@ struct SleepTrackerWidgetEntryView: View {
             return "Awake for \(minutes)m"
         }
     }
+
+    static func formatTimer(seconds: Int) -> String {
+        let clamped = max(0, seconds)
+        let hours = clamped / 3600
+        let minutes = (clamped % 3600) / 60
+        let remainingSeconds = clamped % 60
+        if hours > 0 {
+            return String(format: "%d:%02d:%02d", hours, minutes, remainingSeconds)
+        }
+        return String(format: "%02d:%02d", minutes, remainingSeconds)
+    }
 }
 
 // MARK: - Widget Definition
@@ -342,6 +459,9 @@ struct SleepTrackerWidget: Widget {
     SleepTrackerEntry(
         date: .now,
         activeSleepStart: .now.addingTimeInterval(-35 * 60),
+        effectiveTimerStartDate: .now.addingTimeInterval(-35 * 60),
+        isPaused: false,
+        pausedElapsedSeconds: nil,
         lastSleepEnd: nil
     )
 }
@@ -352,6 +472,9 @@ struct SleepTrackerWidget: Widget {
     SleepTrackerEntry(
         date: .now,
         activeSleepStart: nil,
+        effectiveTimerStartDate: nil,
+        isPaused: false,
+        pausedElapsedSeconds: nil,
         lastSleepEnd: .now.addingTimeInterval(-80 * 60)
     )
 }
@@ -362,6 +485,9 @@ struct SleepTrackerWidget: Widget {
     SleepTrackerEntry(
         date: .now,
         activeSleepStart: nil,
+        effectiveTimerStartDate: nil,
+        isPaused: false,
+        pausedElapsedSeconds: nil,
         lastSleepEnd: .now.addingTimeInterval(-80 * 60)
     )
 }

@@ -14,5 +14,15 @@ struct SlumberShortcuts: AppShortcutsProvider {
             shortTitle: "Toggle Sleep",
             systemImageName: "moon.zzz.fill"
         )
+
+        AppShortcut(
+            intent: TogglePauseSleepIntent(),
+            phrases: [
+                "Pause sleep in \(.applicationName)",
+                "Resume sleep in \(.applicationName)"
+            ],
+            shortTitle: "Pause or Resume Sleep",
+            systemImageName: "pause.circle.fill"
+        )
     }
 }

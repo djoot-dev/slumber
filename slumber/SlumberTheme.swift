@@ -65,7 +65,12 @@ enum SleepFormatting {
 
     /// Formats an active sleep timer as `HH:MM:SS` or `MM:SS`.
     static func formatLiveTimer(from startTime: Date, to currentDate: Date) -> String {
-        let totalSeconds = max(0, Int(currentDate.timeIntervalSince(startTime)))
+        formatLiveTimer(duration: currentDate.timeIntervalSince(startTime))
+    }
+
+    /// Formats a duration in seconds as `H:MM:SS` or `MM:SS`.
+    static func formatLiveTimer(duration: TimeInterval) -> String {
+        let totalSeconds = max(0, Int(duration))
         let hours = totalSeconds / 3600
         let minutes = (totalSeconds % 3600) / 60
         let seconds = totalSeconds % 60

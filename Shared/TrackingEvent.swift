@@ -10,10 +10,37 @@ final class TrackingEvent {
     var endTime: Date?
     var notes: String?
     var metadata: [String: String]
+    var pausedAt: Date?
+    var totalPausedDuration: TimeInterval = 0
 
     /// Whether the event is currently ongoing (`endTime == nil`).
     var isActive: Bool {
         endTime == nil
+    }
+
+    /// Whether the active event is currently paused.
+    var isPaused: Bool {
+        isActive && pausedAt != nil
+    }
+
+    /// The effective sleep duration at `referenceDate`, excluding any paused intervals.
+    func duration(at referenceDate: Date = Date()) -> TimeInterval {
+        let effectiveEnd: Date
+        if let endTime {
+            effectiveEnd = endTime
+        } else if let pausedAt {
+            effectiveEnd = pausedAt
+        } else {
+            effectiveEnd = referenceDate
+        }
+
+        return max(0, effectiveEnd.timeIntervalSince(startTime) - totalPausedDuration)
+    }
+
+    /// A shifted start date such that `referenceDate - effectiveTimerStartDate == duration(at: referenceDate)`
+    /// when the session is actively running (not paused).
+    var effectiveTimerStartDate: Date {
+        startTime.addingTimeInterval(totalPausedDuration)
     }
 
     init(
@@ -22,7 +49,9 @@ final class TrackingEvent {
         startTime: Date = Date(),
         endTime: Date? = nil,
         notes: String? = nil,
-        metadata: [String: String] = [:]
+        metadata: [String: String] = [:],
+        pausedAt: Date? = nil,
+        totalPausedDuration: TimeInterval = 0
     ) {
         self.id = id
         self.type = type
@@ -30,5 +59,7 @@ final class TrackingEvent {
         self.endTime = endTime
         self.notes = notes
         self.metadata = metadata
+        self.pausedAt = pausedAt
+        self.totalPausedDuration = totalPausedDuration
     }
 }

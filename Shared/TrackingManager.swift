@@ -20,8 +20,13 @@ final class TrackingManager {
     /// Starts a new event of `type` if none is active, or ends the active one by setting `endTime = Date()`.
     @discardableResult
     func toggleEvent(type: EventType) async throws -> TrackingEvent {
+        let now = Date()
         if let activeEvent = try await fetchActiveEvent(type: type) {
-            activeEvent.endTime = Date()
+            if let pausedAt = activeEvent.pausedAt {
+                activeEvent.totalPausedDuration += max(0, now.timeIntervalSince(pausedAt))
+                activeEvent.pausedAt = nil
+            }
+            activeEvent.endTime = now
             try modelContext.save()
             if type == .sleep {
                 await endAllSleepLiveActivities()
@@ -29,13 +34,35 @@ final class TrackingManager {
             return activeEvent
         }
 
-        let newEvent = TrackingEvent(type: type, startTime: Date())
+        let newEvent = TrackingEvent(type: type, startTime: now)
         modelContext.insert(newEvent)
         try modelContext.save()
         if type == .sleep {
             await startSleepLiveActivity(for: newEvent)
         }
         return newEvent
+    }
+
+    /// Pauses the active event of `type` if running, or resumes it if paused.
+    @discardableResult
+    func togglePause(type: EventType) async throws -> TrackingEvent? {
+        guard let activeEvent = try await fetchActiveEvent(type: type) else {
+            return nil
+        }
+
+        let now = Date()
+        if let pausedAt = activeEvent.pausedAt {
+            activeEvent.totalPausedDuration += max(0, now.timeIntervalSince(pausedAt))
+            activeEvent.pausedAt = nil
+        } else {
+            activeEvent.pausedAt = now
+        }
+
+        try modelContext.save()
+        if type == .sleep {
+            await updateSleepLiveActivities(for: activeEvent)
+        }
+        return activeEvent
     }
 
     /// Returns the currently active (ongoing) event for the given `type`, if one exists.
@@ -63,6 +90,14 @@ final class TrackingManager {
     func updateEvent(_ event: TrackingEvent, startTime: Date, endTime: Date?) async throws {
         event.startTime = startTime
         event.endTime = endTime
+        if let endTime {
+            if let pausedAt = event.pausedAt {
+                event.totalPausedDuration += max(0, endTime.timeIntervalSince(pausedAt))
+                event.pausedAt = nil
+            }
+            let maxSpan = max(0, endTime.timeIntervalSince(startTime))
+            event.totalPausedDuration = min(event.totalPausedDuration, maxSpan)
+        }
         try modelContext.save()
 
         if event.type == .sleep {
@@ -90,15 +125,26 @@ final class TrackingManager {
 
     // MARK: - Live Activities
 
+    private func makeContentState(for event: TrackingEvent) -> SleepActivityAttributes.ContentState {
+        let pausedElapsedSeconds: Int? = event.isPaused
+            ? Int(event.duration(at: event.pausedAt ?? Date()))
+            : nil
+
+        return SleepActivityAttributes.ContentState(
+            startTime: event.startTime,
+            effectiveTimerStartDate: event.effectiveTimerStartDate,
+            isSleeping: true,
+            isPaused: event.isPaused,
+            pausedElapsedSeconds: pausedElapsedSeconds
+        )
+    }
+
     private func startSleepLiveActivity(for event: TrackingEvent) async {
         await endAllSleepLiveActivities()
         guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
 
         let attributes = SleepActivityAttributes(eventID: event.id)
-        let contentState = SleepActivityAttributes.ContentState(
-            startTime: event.startTime,
-            isSleeping: true
-        )
+        let contentState = makeContentState(for: event)
         let content = ActivityContent(state: contentState, staleDate: nil)
 
         _ = try? Activity<SleepActivityAttributes>.request(
@@ -109,10 +155,7 @@ final class TrackingManager {
     }
 
     private func updateSleepLiveActivities(for event: TrackingEvent) async {
-        let contentState = SleepActivityAttributes.ContentState(
-            startTime: event.startTime,
-            isSleeping: true
-        )
+        let contentState = makeContentState(for: event)
         let content = ActivityContent(state: contentState, staleDate: nil)
 
         for activity in Activity<SleepActivityAttributes>.activities {
