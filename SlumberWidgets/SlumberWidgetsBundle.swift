@@ -11,6 +11,6 @@ import SwiftUI
 @main
 struct SlumberWidgetsBundle: WidgetBundle {
     var body: some Widget {
-        SlumberWidgets()
+        SleepTrackerWidget()
     }
 }
