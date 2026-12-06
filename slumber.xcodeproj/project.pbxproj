@@ -20,6 +20,8 @@
 		AA0000010000000000000008 /* TrackingManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000010000000000000104 /* TrackingManager.swift */; };
 		AA0000010000000000000009 /* ToggleSleepIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000010000000000000105 /* ToggleSleepIntent.swift */; };
 		AA000001000000000000000A /* ToggleSleepIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000010000000000000105 /* ToggleSleepIntent.swift */; };
+		AA000001000000000000000B /* SleepActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000010000000000000106 /* SleepActivityAttributes.swift */; };
+		AA000001000000000000000C /* SleepActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000010000000000000106 /* SleepActivityAttributes.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -55,6 +57,7 @@
 		AA0000010000000000000103 /* SharedModelContainer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedModelContainer.swift; sourceTree = "<group>"; };
 		AA0000010000000000000104 /* TrackingManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrackingManager.swift; sourceTree = "<group>"; };
 		AA0000010000000000000105 /* ToggleSleepIntent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ToggleSleepIntent.swift; sourceTree = "<group>"; };
+		AA0000010000000000000106 /* SleepActivityAttributes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SleepActivityAttributes.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -137,6 +140,7 @@
 				AA0000010000000000000103 /* SharedModelContainer.swift */,
 				AA0000010000000000000104 /* TrackingManager.swift */,
 				AA0000010000000000000105 /* ToggleSleepIntent.swift */,
+				AA0000010000000000000106 /* SleepActivityAttributes.swift */,
 			);
 			path = Shared;
 			sourceTree = "<group>";
@@ -244,6 +248,7 @@
 				AA0000010000000000000005 /* SharedModelContainer.swift in Sources */,
 				AA0000010000000000000007 /* TrackingManager.swift in Sources */,
 				AA0000010000000000000009 /* ToggleSleepIntent.swift in Sources */,
+				AA000001000000000000000B /* SleepActivityAttributes.swift in Sources */,
 			);
 		};
 		65B9763F30C5E12D00966935 /* Sources */ = {
@@ -254,6 +259,7 @@
 				AA0000010000000000000006 /* SharedModelContainer.swift in Sources */,
 				AA0000010000000000000008 /* TrackingManager.swift in Sources */,
 				AA000001000000000000000A /* ToggleSleepIntent.swift in Sources */,
+				AA000001000000000000000C /* SleepActivityAttributes.swift in Sources */,
 			);
 		};
 /* End PBXSourcesBuildPhase section */

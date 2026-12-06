@@ -1,3 +1,4 @@
+import ActivityKit
 import Foundation
 import SwiftData
 
@@ -22,12 +23,18 @@ final class TrackingManager {
         if let activeEvent = try await fetchActiveEvent(type: type) {
             activeEvent.endTime = Date()
             try modelContext.save()
+            if type == .sleep {
+                await endAllSleepLiveActivities()
+            }
             return activeEvent
         }
 
         let newEvent = TrackingEvent(type: type, startTime: Date())
         modelContext.insert(newEvent)
         try modelContext.save()
+        if type == .sleep {
+            await startSleepLiveActivity(for: newEvent)
+        }
         return newEvent
     }
 
@@ -57,11 +64,71 @@ final class TrackingManager {
         event.startTime = startTime
         event.endTime = endTime
         try modelContext.save()
+
+        if event.type == .sleep {
+            if endTime != nil {
+                await endAllSleepLiveActivities()
+            } else {
+                await updateSleepLiveActivities(for: event)
+            }
+        }
     }
 
     /// Deletes an event from the persistent store.
     func deleteEvent(_ event: TrackingEvent) async throws {
+        let isActiveSleep = event.type == .sleep && event.isActive
+        let deletedEventID = event.id
         modelContext.delete(event)
         try modelContext.save()
+
+        if isActiveSleep {
+            await endAllSleepLiveActivities()
+        } else if event.type == .sleep {
+            await endSleepLiveActivities(matching: deletedEventID)
+        }
+    }
+
+    // MARK: - Live Activities
+
+    private func startSleepLiveActivity(for event: TrackingEvent) async {
+        await endAllSleepLiveActivities()
+        guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
+
+        let attributes = SleepActivityAttributes(eventID: event.id)
+        let contentState = SleepActivityAttributes.ContentState(
+            startTime: event.startTime,
+            isSleeping: true
+        )
+        let content = ActivityContent(state: contentState, staleDate: nil)
+
+        _ = try? Activity<SleepActivityAttributes>.request(
+            attributes: attributes,
+            content: content,
+            pushType: nil
+        )
+    }
+
+    private func updateSleepLiveActivities(for event: TrackingEvent) async {
+        let contentState = SleepActivityAttributes.ContentState(
+            startTime: event.startTime,
+            isSleeping: true
+        )
+        let content = ActivityContent(state: contentState, staleDate: nil)
+
+        for activity in Activity<SleepActivityAttributes>.activities {
+            await activity.update(content)
+        }
+    }
+
+    private func endAllSleepLiveActivities() async {
+        for activity in Activity<SleepActivityAttributes>.activities {
+            await activity.end(nil, dismissalPolicy: .immediate)
+        }
+    }
+
+    private func endSleepLiveActivities(matching eventID: UUID) async {
+        for activity in Activity<SleepActivityAttributes>.activities where activity.attributes.eventID == eventID {
+            await activity.end(nil, dismissalPolicy: .immediate)
+        }
     }
 }
