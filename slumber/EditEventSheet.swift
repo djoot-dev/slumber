@@ -1,0 +1,370 @@
+import SwiftData
+import SwiftUI
+import WidgetKit
+
+/// Sheet for retroactively adjusting a sleep session's start/end times or deleting it.
+struct EditEventSheet: View {
+    @Environment(\.dismiss) private var dismiss
+
+    let event: TrackingEvent
+
+    @State private var startTime: Date
+    @State private var endTime: Date?
+    @State private var isProcessing = false
+    @State private var showDeleteConfirmation = false
+    @State private var errorMessage: String?
+
+    private static let quickAdjustMinutes = [-15, -5, 5, 15]
+
+    init(event: TrackingEvent) {
+        self.event = event
+        _startTime = State(initialValue: event.startTime)
+        _endTime = State(initialValue: event.endTime)
+    }
+
+    private var isValidRange: Bool {
+        guard let endTime else { return true }
+        return endTime >= startTime
+    }
+
+    private var durationSummary: String {
+        let effectiveEnd = endTime ?? Date()
+        let interval = effectiveEnd.timeIntervalSince(startTime)
+        if interval < 0 {
+            return "Invalid range"
+        }
+        return SleepFormatting.formatDuration(interval)
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 18) {
+                    durationBanner
+                    startTimeCard
+                    endTimeCard
+                    deleteButton
+                }
+                .padding(.horizontal, 16)
+                .padding(.top, 12)
+                .padding(.bottom, 32)
+            }
+            .background(SlumberTheme.background.ignoresSafeArea())
+            .navigationTitle("Edit Sleep")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbarColorScheme(.dark, for: .navigationBar)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") {
+                        dismiss()
+                    }
+                    .foregroundStyle(SlumberTheme.textSecondary)
+                }
+
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") {
+                        Task {
+                            await saveChanges()
+                        }
+                    }
+                    .fontWeight(.semibold)
+                    .foregroundStyle(isValidRange ? SlumberTheme.amber : SlumberTheme.textSecondary)
+                    .disabled(!isValidRange || isProcessing)
+                }
+            }
+            .confirmationDialog(
+                "Delete Sleep Session?",
+                isPresented: $showDeleteConfirmation,
+                titleVisibility: .visible
+            ) {
+                Button("Delete Session", role: .destructive) {
+                    Task {
+                        await deleteSession()
+                    }
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("This sleep session will be permanently removed.")
+            }
+            .alert("Unable to Save", isPresented: Binding(
+                get: { errorMessage != nil },
+                set: { if !$0 { errorMessage = nil } }
+            )) {
+                Button("OK", role: .cancel) { errorMessage = nil }
+            } message: {
+                Text(errorMessage ?? "")
+            }
+        }
+    }
+
+    // MARK: - Subviews
+
+    private var durationBanner: some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(endTime == nil ? "Ongoing Duration" : "Total Duration")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(SlumberTheme.textSecondary)
+
+                Text(durationSummary)
+                    .font(.system(size: 28, weight: .bold, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundStyle(isValidRange ? SlumberTheme.amber : SlumberTheme.destructive)
+            }
+
+            Spacer()
+
+            if endTime == nil {
+                Text("ACTIVE")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(SlumberTheme.amber)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(
+                        Capsule()
+                            .fill(SlumberTheme.amberTint)
+                    )
+            }
+        }
+        .padding(18)
+        .background(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .fill(SlumberTheme.cardBackground)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .strokeBorder(SlumberTheme.cardBorder, lineWidth: 1)
+        )
+    }
+
+    private var startTimeCard: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                Label("Start Time", systemImage: "moon.fill")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(SlumberTheme.amber)
+
+                Spacer()
+
+                Text(startTime.formatted(date: .abbreviated, time: .shortened))
+                    .font(.subheadline.weight(.medium))
+                    .monospacedDigit()
+                    .foregroundStyle(SlumberTheme.textPrimary)
+            }
+
+            quickAdjustRow { minutes in
+                adjustStartTime(byMinutes: minutes)
+            }
+
+            DatePicker(
+                "Adjust Start",
+                selection: $startTime,
+                displayedComponents: [.date, .hourAndMinute]
+            )
+            .datePickerStyle(.compact)
+            .tint(SlumberTheme.amber)
+            .foregroundStyle(SlumberTheme.textSecondary)
+        }
+        .padding(18)
+        .background(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .fill(SlumberTheme.cardBackground)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .strokeBorder(SlumberTheme.cardBorder, lineWidth: 1)
+        )
+    }
+
+    private var endTimeCard: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            if let currentEndTime = endTime {
+                HStack {
+                    Label("End Time", systemImage: "sunrise.fill")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(SlumberTheme.amber)
+
+                    Spacer()
+
+                    Text(currentEndTime.formatted(date: .abbreviated, time: .shortened))
+                        .font(.subheadline.weight(.medium))
+                        .monospacedDigit()
+                        .foregroundStyle(SlumberTheme.textPrimary)
+                }
+
+                quickAdjustRow { minutes in
+                    adjustEndTime(byMinutes: minutes)
+                }
+
+                DatePicker(
+                    "Adjust End",
+                    selection: Binding(
+                        get: { endTime ?? Date() },
+                        set: { endTime = $0 }
+                    ),
+                    in: startTime...,
+                    displayedComponents: [.date, .hourAndMinute]
+                )
+                .datePickerStyle(.compact)
+                .tint(SlumberTheme.amber)
+                .foregroundStyle(SlumberTheme.textSecondary)
+            } else {
+                HStack {
+                    Label("End Time", systemImage: "sunrise.fill")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(SlumberTheme.amber)
+
+                    Spacer()
+
+                    Text("Currently sleeping")
+                        .font(.subheadline)
+                        .foregroundStyle(SlumberTheme.textSecondary)
+                }
+
+                Button {
+                    endTime = max(startTime, Date())
+                } label: {
+                    Text("End Session Now")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(SlumberTheme.amber)
+                        .frame(maxWidth: .infinity)
+                        .frame(minHeight: 44)
+                        .background(
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .fill(SlumberTheme.amberTint)
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .strokeBorder(SlumberTheme.amberBorder, lineWidth: 1)
+                        )
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(18)
+        .background(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .fill(SlumberTheme.cardBackground)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .strokeBorder(SlumberTheme.cardBorder, lineWidth: 1)
+        )
+    }
+
+    private func quickAdjustRow(onTap: @escaping (Int) -> Void) -> some View {
+        HStack(spacing: 8) {
+            ForEach(Self.quickAdjustMinutes, id: \.self) { minutes in
+                Button {
+                    onTap(minutes)
+                } label: {
+                    Text(minutes > 0 ? "+\(minutes)m" : "\(minutes)m")
+                        .font(.subheadline.weight(.semibold))
+                        .monospacedDigit()
+                        .foregroundStyle(SlumberTheme.amber)
+                        .frame(maxWidth: .infinity)
+                        .frame(minHeight: 44)
+                        .background(
+                            Capsule()
+                                .fill(SlumberTheme.elevatedControl)
+                        )
+                        .overlay(
+                            Capsule()
+                                .strokeBorder(SlumberTheme.amberBorder, lineWidth: 1)
+                        )
+                }
+                .buttonStyle(.plain)
+                .sensoryFeedback(.selection, trigger: startTime)
+                .sensoryFeedback(.selection, trigger: endTime)
+            }
+        }
+    }
+
+    private var deleteButton: some View {
+        Button(role: .destructive) {
+            showDeleteConfirmation = true
+        } label: {
+            HStack(spacing: 8) {
+                Image(systemName: "trash.fill")
+                    .font(.subheadline.weight(.semibold))
+                Text("Delete Sleep Session")
+                    .font(.body.weight(.semibold))
+            }
+            .foregroundStyle(SlumberTheme.destructive)
+            .frame(maxWidth: .infinity)
+            .frame(minHeight: 54)
+            .background(
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .fill(SlumberTheme.destructiveTint)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .strokeBorder(SlumberTheme.destructive.opacity(0.35), lineWidth: 1)
+            )
+        }
+        .buttonStyle(.plain)
+        .disabled(isProcessing)
+        .padding(.top, 6)
+    }
+
+    // MARK: - Actions
+
+    private func adjustStartTime(byMinutes minutes: Int) {
+        let candidate = startTime.addingTimeInterval(TimeInterval(minutes * 60))
+        if let endTime, candidate > endTime {
+            startTime = endTime
+        } else {
+            startTime = candidate
+        }
+    }
+
+    private func adjustEndTime(byMinutes minutes: Int) {
+        guard let currentEnd = endTime else { return }
+        let candidate = currentEnd.addingTimeInterval(TimeInterval(minutes * 60))
+        endTime = max(startTime, candidate)
+    }
+
+    private func saveChanges() async {
+        guard isValidRange, !isProcessing else { return }
+        isProcessing = true
+        defer { isProcessing = false }
+
+        do {
+            try await TrackingManager.shared.updateEvent(
+                event,
+                startTime: startTime,
+                endTime: endTime
+            )
+            WidgetCenter.shared.reloadAllTimelines()
+            dismiss()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    private func deleteSession() async {
+        guard !isProcessing else { return }
+        isProcessing = true
+        defer { isProcessing = false }
+
+        do {
+            try await TrackingManager.shared.deleteEvent(event)
+            WidgetCenter.shared.reloadAllTimelines()
+            dismiss()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+}
+
+#Preview {
+    let container = SharedModelContainer.shared.container
+    let sampleEvent = TrackingEvent(
+        type: .sleep,
+        startTime: .now.addingTimeInterval(-95 * 60),
+        endTime: .now.addingTimeInterval(-15 * 60)
+    )
+    return EditEventSheet(event: sampleEvent)
+        .modelContainer(container)
+        .preferredColorScheme(.dark)
+}
