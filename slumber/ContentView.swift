@@ -8,10 +8,18 @@ struct ContentView: View {
     @Query(sort: \TrackingEvent.startTime, order: .reverse)
     private var allEvents: [TrackingEvent]
 
+    @AppStorage(BabyProfileStore.birthDateKey, store: BabyProfileStore.userDefaults)
+    private var birthDateTimestamp: Double = 0
+
     @State private var selectedEvent: TrackingEvent?
+    @State private var showBabyProfile = false
     @State private var isToggling = false
     @State private var errorMessage: String?
     @State private var lastRefreshDate = Date()
+
+    private var babyBirthDate: Date? {
+        birthDateTimestamp > 0 ? Date(timeIntervalSince1970: birthDateTimestamp) : nil
+    }
 
     private var sleepEvents: [TrackingEvent] {
         // Reading lastRefreshDate ensures scenePhase foregrounding re-evaluates derived state.
@@ -33,6 +41,9 @@ struct ContentView: View {
                 heroStatusCard
                     .slumberListRow(insets: EdgeInsets(top: 12, leading: 16, bottom: 10, trailing: 16))
 
+                predictionCard
+                    .slumberListRow(insets: EdgeInsets(top: 10, leading: 16, bottom: 10, trailing: 16))
+
                 todaySummaryCard
                     .slumberListRow(insets: EdgeInsets(top: 10, leading: 16, bottom: 10, trailing: 16))
 
@@ -48,8 +59,41 @@ struct ContentView: View {
             .navigationTitle("Slumber")
             .navigationBarTitleDisplayMode(.large)
             .toolbarColorScheme(.dark, for: .navigationBar)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button {
+                        showBabyProfile = true
+                    } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: "figure.child")
+                                .font(.body.weight(.semibold))
+                            if let babyBirthDate {
+                                Text(BabyProfileStore.ageDisplayString(from: babyBirthDate))
+                                    .font(.caption.weight(.semibold))
+                            }
+                        }
+                        .foregroundStyle(SlumberTheme.amber)
+                    }
+                    .accessibilityLabel("Baby Profile")
+                }
+
+                ToolbarItem(placement: .topBarTrailing) {
+                    NavigationLink {
+                        TrendsView()
+                    } label: {
+                        Image(systemName: "chart.bar.xaxis")
+                            .font(.body.weight(.semibold))
+                            .foregroundStyle(SlumberTheme.amber)
+                    }
+                    .accessibilityLabel("Sleep Trends")
+                }
+            }
             .sheet(item: $selectedEvent) { event in
                 EditEventSheet(event: event)
+                    .preferredColorScheme(.dark)
+            }
+            .sheet(isPresented: $showBabyProfile) {
+                BabyProfileSheet()
                     .preferredColorScheme(.dark)
             }
             .alert("Unable to Update Sleep", isPresented: Binding(
@@ -255,6 +299,162 @@ struct ContentView: View {
     private var heroStatusTitle: String {
         guard let activeSleep else { return "Awake" }
         return activeSleep.isPaused ? "Paused" : "Sleeping"
+    }
+
+    // MARK: - Sleep Prediction Card
+
+    private var predictionCard: some View {
+        TimelineView(.periodic(from: .now, by: 60)) { context in
+            if let prediction = SleepPredictionEngine.predict(
+                from: sleepEvents,
+                birthDate: babyBirthDate,
+                referenceDate: context.date
+            ) {
+                populatedPredictionCard(prediction, referenceDate: context.date)
+            } else {
+                emptyPredictionCard
+            }
+        }
+    }
+
+    private func populatedPredictionCard(_ prediction: SleepPrediction, referenceDate: Date) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 8) {
+                Image(systemName: "sparkles")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(SlumberTheme.amber)
+
+                Text(predictionTitle(for: prediction))
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(SlumberTheme.textSecondary)
+
+                Spacer()
+
+                Text(prediction.source.badgeLabel)
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(SlumberTheme.amber)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(
+                        Capsule(style: .continuous)
+                            .fill(SlumberTheme.amberTint)
+                    )
+            }
+
+            switch prediction.state {
+            case let .nextSleep(windowStart, windowEnd, targetTime, expectedDuration, isBedtime):
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    Text(targetTime.formatted(date: .omitted, time: .shortened))
+                        .font(.system(size: 28, weight: .bold, design: .rounded))
+                        .monospacedDigit()
+                        .foregroundStyle(SlumberTheme.textPrimary)
+
+                    Text(relativeCountdownLabel(to: targetTime, windowStart: windowStart, windowEnd: windowEnd, at: referenceDate))
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(SlumberTheme.amber)
+
+                    Spacer()
+                }
+
+                Text("\(windowRangeLabel(start: windowStart, end: windowEnd)) · \(isBedtime ? "Night" : "Est. \(SleepFormatting.formatDuration(expectedDuration))") · Wake window ~\(SleepFormatting.formatDuration(prediction.typicalWakeWindow))")
+                    .font(.caption)
+                    .foregroundStyle(SlumberTheme.textSecondary)
+
+            case let .expectedWake(windowStart, windowEnd, targetTime, isNightSleep):
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    Text(targetTime.formatted(date: .omitted, time: .shortened))
+                        .font(.system(size: 28, weight: .bold, design: .rounded))
+                        .monospacedDigit()
+                        .foregroundStyle(SlumberTheme.textPrimary)
+
+                    Text(relativeCountdownLabel(to: targetTime, windowStart: windowStart, windowEnd: windowEnd, at: referenceDate))
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(SlumberTheme.amber)
+
+                    Spacer()
+                }
+
+                Text("\(windowRangeLabel(start: windowStart, end: windowEnd)) · Typical \(isNightSleep ? "night" : "nap ~\(SleepFormatting.formatDuration(prediction.typicalNapDuration))")")
+                    .font(.caption)
+                    .foregroundStyle(SlumberTheme.textSecondary)
+            }
+        }
+        .padding(18)
+        .background(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .fill(SlumberTheme.cardBackground)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .strokeBorder(SlumberTheme.cardBorder, lineWidth: 1)
+        )
+    }
+
+    private var emptyPredictionCard: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "sparkles")
+                .font(.title3.weight(.semibold))
+                .foregroundStyle(SlumberTheme.amber)
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Predict Next Sleep")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(SlumberTheme.textPrimary)
+
+                Text("Add baby's birth date or log 3 sleeps to unlock predictions.")
+                    .font(.caption)
+                    .foregroundStyle(SlumberTheme.textSecondary)
+            }
+
+            Spacer(minLength: 8)
+
+            Button("Set Age") {
+                showBabyProfile = true
+            }
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(SlumberTheme.background)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 7)
+            .background(
+                Capsule(style: .continuous)
+                    .fill(SlumberTheme.amber)
+            )
+            .buttonStyle(.plain)
+        }
+        .padding(16)
+        .background(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .fill(SlumberTheme.cardBackground)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .strokeBorder(SlumberTheme.cardBorder, lineWidth: 1)
+        )
+    }
+
+    private func predictionTitle(for prediction: SleepPrediction) -> String {
+        switch prediction.state {
+        case let .nextSleep(_, _, _, _, isBedtime):
+            return isBedtime ? "Estimated Bedtime" : "Next Nap"
+        case .expectedWake:
+            return "Expected Wake"
+        }
+    }
+
+    private func windowRangeLabel(start: Date, end: Date) -> String {
+        "\(start.formatted(date: .omitted, time: .shortened))–\(end.formatted(date: .omitted, time: .shortened))"
+    }
+
+    private func relativeCountdownLabel(to target: Date, windowStart: Date, windowEnd: Date, at now: Date) -> String {
+        if now >= windowStart && now <= windowEnd {
+            return "Sweet spot"
+        }
+        let delta = target.timeIntervalSince(now)
+        if delta > 0 {
+            return "in \(SleepFormatting.formatDuration(delta))"
+        } else {
+            return "\(SleepFormatting.formatDuration(-delta)) past"
+        }
     }
 
     // MARK: - Today's Summary
