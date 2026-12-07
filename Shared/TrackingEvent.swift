@@ -2,17 +2,28 @@ import Foundation
 import SwiftData
 
 /// A persisted baby tracking session (e.g. sleep, and future feed/diaper events).
+/// All non-optional attributes have default values and relationships are optional for future CloudKit sharing (`CKShare`) compatibility.
 @Model
 final class TrackingEvent {
-    var id: UUID
-    var type: EventType
-    var startTime: Date
+    var id: UUID = UUID()
+    var type: EventType = EventType.sleep
+    var startTime: Date = Date()
     var endTime: Date?
     var notes: String?
-    var metadata: [String: String]
+    var metadata: [String: String] = [:]
     var pausedAt: Date?
     var totalPausedDuration: TimeInterval = 0
     var baby: Baby?
+
+    // MARK: - CloudKit Sync Metadata
+
+    var cloudSystemFields: Data? = nil
+    var updatedAt: Date = Date()
+    var needsCloudSync: Bool = true
+
+    var cloudRecordName: String {
+        "event-\(id.uuidString)"
+    }
 
     /// Whether the event is currently ongoing (`endTime == nil`).
     var isActive: Bool {
@@ -53,7 +64,10 @@ final class TrackingEvent {
         metadata: [String: String] = [:],
         pausedAt: Date? = nil,
         totalPausedDuration: TimeInterval = 0,
-        baby: Baby? = nil
+        baby: Baby? = nil,
+        cloudSystemFields: Data? = nil,
+        updatedAt: Date = Date(),
+        needsCloudSync: Bool = true
     ) {
         self.id = id
         self.type = type
@@ -64,5 +78,8 @@ final class TrackingEvent {
         self.pausedAt = pausedAt
         self.totalPausedDuration = totalPausedDuration
         self.baby = baby
+        self.cloudSystemFields = cloudSystemFields
+        self.updatedAt = updatedAt
+        self.needsCloudSync = needsCloudSync
     }
 }

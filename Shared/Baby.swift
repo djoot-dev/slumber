@@ -54,17 +54,46 @@ enum BabyColor: String, CaseIterable, Codable, Sendable, Identifiable {
 }
 
 /// A baby profile stored in SwiftData so both the app and widgets share names, birth dates, and colors.
+/// All non-optional attributes have default values and relationships are optional for future CloudKit sharing (`CKShare`) compatibility.
 @Model
 final class Baby {
-    var id: UUID
-    var name: String
+    var id: UUID = UUID()
+    var name: String = ""
     var birthDate: Date?
-    var colorToken: String
-    var sortOrder: Int
-    var createdAt: Date
+    var colorToken: String = BabyColor.amber.rawValue
+    var sortOrder: Int = 0
+    var createdAt: Date = Date()
 
     @Relationship(deleteRule: .cascade, inverse: \TrackingEvent.baby)
-    var events: [TrackingEvent] = []
+    var events: [TrackingEvent]? = []
+
+    // MARK: - CloudKit Sync Metadata
+
+    var cloudZoneName: String = ""
+    var cloudZoneOwnerName: String? = nil
+    var isSharedWithOthers: Bool = false
+    var isOwnedByCurrentUser: Bool = true
+    var cloudSystemFields: Data? = nil
+    var updatedAt: Date = Date()
+    var needsCloudSync: Bool = true
+
+    var resolvedCloudZoneName: String {
+        cloudZoneName.isEmpty ? "baby-\(id.uuidString)" : cloudZoneName
+    }
+
+    var cloudRecordName: String {
+        "baby-\(id.uuidString)"
+    }
+
+    var isShared: Bool {
+        isSharedWithOthers || !isOwnedByCurrentUser
+    }
+
+    /// True when this is an auto-created empty placeholder baby that can be replaced
+    /// cleanly when the user accepts an incoming shared baby on first launch.
+    var isUntouchedPlaceholder: Bool {
+        !hasName && birthDate == nil && (events ?? []).isEmpty && isOwnedByCurrentUser && !isSharedWithOthers
+    }
 
     var trimmedName: String {
         name.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -94,7 +123,14 @@ final class Baby {
         birthDate: Date? = nil,
         colorToken: String = BabyColor.amber.rawValue,
         sortOrder: Int = 0,
-        createdAt: Date = Date()
+        createdAt: Date = Date(),
+        cloudZoneName: String? = nil,
+        cloudZoneOwnerName: String? = nil,
+        isSharedWithOthers: Bool = false,
+        isOwnedByCurrentUser: Bool = true,
+        cloudSystemFields: Data? = nil,
+        updatedAt: Date = Date(),
+        needsCloudSync: Bool = true
     ) {
         self.id = id
         self.name = name
@@ -102,5 +138,12 @@ final class Baby {
         self.colorToken = colorToken
         self.sortOrder = sortOrder
         self.createdAt = createdAt
+        self.cloudZoneName = cloudZoneName ?? "baby-\(id.uuidString)"
+        self.cloudZoneOwnerName = cloudZoneOwnerName
+        self.isSharedWithOthers = isSharedWithOthers
+        self.isOwnedByCurrentUser = isOwnedByCurrentUser
+        self.cloudSystemFields = cloudSystemFields
+        self.updatedAt = updatedAt
+        self.needsCloudSync = needsCloudSync
     }
 }

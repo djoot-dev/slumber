@@ -142,3 +142,19 @@ Upload these 5 opaque RGB PNGs (`1320 × 2868`, no alpha channel) in order under
 - [ ] **Verify Signing & App Groups:** In Xcode, confirm both `slumber` and `SlumberWidgetsExtension` have valid Distribution signing and the `group.com.djoot-dev.slumber` App Group capability enabled for your Apple Developer team (`JK5LXSHG8Q`).
 - [ ] **Archive & Upload Build:** In Xcode, select **Any iOS Device (arm64)** → **Product → Archive** → **Distribute App → App Store Connect → Upload**. (`ITSAppUsesNonExemptEncryption = NO` is already configured.)
 - [ ] **Create App & Paste Metadata:** In App Store Connect, create the app for `com.djoot-dev.slumber`, paste the fields from Sections 1–5, upload the 5 framed screenshots from `appstore/framed/`, select the uploaded build, and click **Add for Review → Submit to App Review**.
+
+---
+
+## 8. Future Baby Sharing (iCloud / `CKShare`) Readiness
+
+To avoid painful migrations when adding multi-caregiver baby sharing later:
+- **Already done in v1.0:**
+  - `Baby` and `TrackingEvent` satisfy Apple's CloudKit schema rules (inline default values on every non-optional attribute, optional to-many `Baby.events: [TrackingEvent]?`, explicit inverse relationships, and no `@Attribute(.unique)` constraints).
+  - `SharedModelContainer` explicitly sets `cloudKitDatabase: .none` so adding iCloud entitlements later won't trigger unintended automatic sync before your `CKShare` flow is ready.
+  - `docs/privacy.html` notes that any future optional family sharing will use Apple's iCloud (CloudKit) infrastructure, not third-party servers.
+- **When you implement sharing in a future update:**
+  - Enable **iCloud (CloudKit)** with container `iCloud.com.djoot-dev.slumber` and **Background Modes → Remote notifications** on both `slumber` and `SlumberWidgetsExtension`.
+  - Add `CKSharingSupported = YES` to the main app's `Info.plist` so iOS can open shared baby invite links (`UICloudSharingController`).
+  - Use `NSPersistentCloudKitContainer` (dual private + shared stores) or `CKSyncEngine` for per-baby `CKShare` zones (since SwiftData's built-in `.automatic` CloudKit mode currently syncs only the private database, not `CKShare` shared zones).
+  - **App Store Connect Privacy Label:** Stays **"Data Not Collected"** as long as sharing uses Apple's private/shared CloudKit databases and you never access users' iCloud data.
+

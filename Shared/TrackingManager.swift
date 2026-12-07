@@ -107,7 +107,7 @@ final class TrackingManager {
     /// Deletes a `Baby` and its associated events, ending any active Live Activities for that baby.
     func deleteBaby(_ baby: Baby) async throws {
         let babyID = baby.id
-        let eventIDs = Set(baby.events.map(\.id))
+        let eventIDs = Set((baby.events ?? []).map(\.id))
         modelContext.delete(baby)
         try modelContext.save()
 

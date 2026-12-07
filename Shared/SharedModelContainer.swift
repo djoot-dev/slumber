@@ -22,13 +22,19 @@ final class SharedModelContainer: Sendable {
             forSecurityApplicationGroupIdentifier: Self.appGroupIdentifier
         ) {
             let storeURL = appGroupURL.appendingPathComponent(Self.storeFileName)
+            // Keep CloudKit explicitly disabled for v1.0 so adding iCloud/CKShare
+            // entitlements later does not trigger unintended automatic private-DB migration.
             configuration = ModelConfiguration(
                 schema: schema,
-                url: storeURL
+                url: storeURL,
+                cloudKitDatabase: .none
             )
         } else {
             // Fallback for environments without App Group entitlements (e.g., previews).
-            configuration = ModelConfiguration(schema: schema)
+            configuration = ModelConfiguration(
+                schema: schema,
+                cloudKitDatabase: .none
+            )
         }
 
         do {
