@@ -20,6 +20,7 @@ struct ContentView: View {
     @State private var togglingBabyIDs: Set<UUID> = []
     @State private var errorMessage: String?
     @State private var lastRefreshDate = Date()
+    private let cloudSync = CloudKitSyncManager.shared
 
     private var isMultiBaby: Bool {
         babies.count > 1
@@ -136,6 +137,22 @@ struct ContentView: View {
             } message: {
                 Text(errorMessage ?? "")
             }
+            .alert("iCloud Sharing", isPresented: Binding(
+                get: { cloudSync.shareErrorMessage != nil || cloudSync.shareStatusBannerMessage != nil },
+                set: {
+                    if !$0 {
+                        cloudSync.shareErrorMessage = nil
+                        cloudSync.shareStatusBannerMessage = nil
+                    }
+                }
+            )) {
+                Button("OK", role: .cancel) {
+                    cloudSync.shareErrorMessage = nil
+                    cloudSync.shareStatusBannerMessage = nil
+                }
+            } message: {
+                Text(cloudSync.shareErrorMessage ?? cloudSync.shareStatusBannerMessage ?? "")
+            }
             .task {
                 _ = try? TrackingManager.shared.fetchBabies()
             }
@@ -143,6 +160,7 @@ struct ContentView: View {
                 if newPhase == .active {
                     Task {
                         await refreshExternalChanges()
+                        cloudSync.handleSceneDidBecomeActive()
                     }
                 }
             }

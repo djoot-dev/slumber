@@ -2,6 +2,63 @@ import ActivityKit
 import Foundation
 import SwiftData
 
+extension Notification.Name {
+    /// Posted whenever local `Baby` or `TrackingEvent` records are created, updated, or deleted.
+    static let slumberLocalDataDidChange = Notification.Name("com.djoot-dev.slumber.localDataDidChange")
+}
+
+/// Represents a local deletion that needs to be propagated to CloudKit by `CloudKitSyncManager`.
+struct CloudSyncPendingDeletion: Codable, Hashable, Sendable {
+    enum Kind: String, Codable, Sendable {
+        case eventRecord
+        case ownedBabyZone
+        case leaveSharedBabyZone
+    }
+
+    let kind: Kind
+    let recordName: String?
+    let zoneName: String
+    let zoneOwnerName: String?
+    let isOwnedByCurrentUser: Bool
+}
+
+/// App-Group-backed queue of pending CloudKit deletions so mutations from both the app and widget extension are synced.
+enum CloudSyncChangeQueue {
+    private static let key = "slumber.cloudkit.pendingDeletions"
+
+    private static var defaults: UserDefaults {
+        UserDefaults(suiteName: SharedModelContainer.appGroupIdentifier) ?? .standard
+    }
+
+    static func enqueue(_ deletion: CloudSyncPendingDeletion) {
+        var current = loadAll()
+        if !current.contains(deletion) {
+            current.append(deletion)
+            save(current)
+        }
+    }
+
+    static func loadAll() -> [CloudSyncPendingDeletion] {
+        guard let data = defaults.data(forKey: key),
+              let decoded = try? JSONDecoder().decode([CloudSyncPendingDeletion].self, from: data) else {
+            return []
+        }
+        return decoded
+    }
+
+    static func remove(_ deletions: Set<CloudSyncPendingDeletion>) {
+        guard !deletions.isEmpty else { return }
+        let remaining = loadAll().filter { !deletions.contains($0) }
+        save(remaining)
+    }
+
+    private static func save(_ deletions: [CloudSyncPendingDeletion]) {
+        if let data = try? JSONEncoder().encode(deletions) {
+            defaults.set(data, forKey: key)
+        }
+    }
+}
+
 /// Service responsible for creating, querying, updating, and deleting `Baby` and `TrackingEvent` records.
 @MainActor
 final class TrackingManager {
@@ -85,14 +142,19 @@ final class TrackingManager {
     func addBaby(name: String, birthDate: Date?, color: BabyColor) throws -> Baby {
         let existing = try fetchBabies()
         let nextOrder = (existing.map(\.sortOrder).max() ?? -1) + 1
+        let now = Date()
         let baby = Baby(
             name: name.trimmingCharacters(in: .whitespacesAndNewlines),
             birthDate: birthDate,
             colorToken: color.rawValue,
-            sortOrder: nextOrder
+            sortOrder: nextOrder,
+            createdAt: now,
+            updatedAt: now,
+            needsCloudSync: true
         )
         modelContext.insert(baby)
         try modelContext.save()
+        NotificationCenter.default.post(name: .slumberLocalDataDidChange, object: nil)
         return baby
     }
 
@@ -101,15 +163,33 @@ final class TrackingManager {
         baby.name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         baby.birthDate = birthDate
         baby.colorToken = color.rawValue
+        baby.updatedAt = Date()
+        baby.needsCloudSync = true
         try modelContext.save()
+        NotificationCenter.default.post(name: .slumberLocalDataDidChange, object: nil)
     }
 
     /// Deletes a `Baby` and its associated events, ending any active Live Activities for that baby.
     func deleteBaby(_ baby: Baby) async throws {
         let babyID = baby.id
         let eventIDs = Set((baby.events ?? []).map(\.id))
+        let zoneName = baby.resolvedCloudZoneName
+        let zoneOwnerName = baby.cloudZoneOwnerName
+        let isOwned = baby.isOwnedByCurrentUser
+
+        CloudSyncChangeQueue.enqueue(
+            CloudSyncPendingDeletion(
+                kind: isOwned ? .ownedBabyZone : .leaveSharedBabyZone,
+                recordName: nil,
+                zoneName: zoneName,
+                zoneOwnerName: zoneOwnerName,
+                isOwnedByCurrentUser: isOwned
+            )
+        )
+
         modelContext.delete(baby)
         try modelContext.save()
+        NotificationCenter.default.post(name: .slumberLocalDataDidChange, object: nil)
 
         for activity in Activity<SleepActivityAttributes>.activities {
             if activity.attributes.babyID == babyID || eventIDs.contains(activity.attributes.eventID) {
@@ -136,16 +216,26 @@ final class TrackingManager {
                 activeEvent.pausedAt = nil
             }
             activeEvent.endTime = now
+            activeEvent.updatedAt = now
+            activeEvent.needsCloudSync = true
             try modelContext.save()
+            NotificationCenter.default.post(name: .slumberLocalDataDidChange, object: nil)
             if type == .sleep {
                 await endSleepLiveActivities(matching: activeEvent.id, babyID: targetBaby.id)
             }
             return activeEvent
         }
 
-        let newEvent = TrackingEvent(type: type, startTime: now, baby: targetBaby)
+        let newEvent = TrackingEvent(
+            type: type,
+            startTime: now,
+            baby: targetBaby,
+            updatedAt: now,
+            needsCloudSync: true
+        )
         modelContext.insert(newEvent)
         try modelContext.save()
+        NotificationCenter.default.post(name: .slumberLocalDataDidChange, object: nil)
         if type == .sleep {
             await startSleepLiveActivity(for: newEvent, baby: targetBaby)
         }
@@ -167,8 +257,11 @@ final class TrackingManager {
         } else {
             activeEvent.pausedAt = now
         }
+        activeEvent.updatedAt = now
+        activeEvent.needsCloudSync = true
 
         try modelContext.save()
+        NotificationCenter.default.post(name: .slumberLocalDataDidChange, object: nil)
         if type == .sleep {
             await updateSleepLiveActivities(for: activeEvent)
         }
@@ -221,7 +314,10 @@ final class TrackingManager {
             let maxSpan = max(0, endTime.timeIntervalSince(startTime))
             event.totalPausedDuration = min(event.totalPausedDuration, maxSpan)
         }
+        event.updatedAt = Date()
+        event.needsCloudSync = true
         try modelContext.save()
+        NotificationCenter.default.post(name: .slumberLocalDataDidChange, object: nil)
 
         if event.type == .sleep {
             if endTime != nil {
@@ -237,8 +333,22 @@ final class TrackingManager {
         let deletedEventID = event.id
         let babyID = event.baby?.id
         let isSleep = event.type == .sleep
+
+        if let baby = event.baby {
+            CloudSyncChangeQueue.enqueue(
+                CloudSyncPendingDeletion(
+                    kind: .eventRecord,
+                    recordName: event.cloudRecordName,
+                    zoneName: baby.resolvedCloudZoneName,
+                    zoneOwnerName: baby.cloudZoneOwnerName,
+                    isOwnedByCurrentUser: baby.isOwnedByCurrentUser
+                )
+            )
+        }
+
         modelContext.delete(event)
         try modelContext.save()
+        NotificationCenter.default.post(name: .slumberLocalDataDidChange, object: nil)
 
         if isSleep {
             await endSleepLiveActivities(matching: deletedEventID, babyID: babyID)

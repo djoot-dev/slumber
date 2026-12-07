@@ -24,6 +24,8 @@ struct BabyProfileSheet: View {
 
     @State private var showDeleteConfirmation = false
     @State private var errorMessage: String?
+    @State private var isPreparingShare = false
+    @State private var activeShareSession: ActiveCloudShareSession?
 
     init(initialBabyID: UUID? = nil) {
         self.initialBabyID = initialBabyID
@@ -56,6 +58,10 @@ struct BabyProfileSheet: View {
                     previewBanner
                     nameAndColorCard
                     birthDateCard
+
+                    if !isAddingNew, let baby = selectedBaby {
+                        sharingCard(for: baby)
+                    }
 
                     if !isAddingNew {
                         addAnotherBabyButton
@@ -90,18 +96,46 @@ struct BabyProfileSheet: View {
                 }
             }
             .confirmationDialog(
-                "Remove \(selectedBaby?.displayName() ?? "Baby")?",
+                selectedBaby?.isOwnedByCurrentUser == false
+                    ? "Leave \(selectedBaby?.displayName() ?? "Baby")?"
+                    : "Remove \(selectedBaby?.displayName() ?? "Baby")?",
                 isPresented: $showDeleteConfirmation,
                 titleVisibility: .visible
             ) {
-                Button("Remove Baby & Sleep History", role: .destructive) {
+                Button(
+                    selectedBaby?.isOwnedByCurrentUser == false
+                        ? "Leave Shared Baby"
+                        : "Remove Baby & Sleep History",
+                    role: .destructive
+                ) {
                     Task {
                         await deleteSelectedBaby()
                     }
                 }
                 Button("Cancel", role: .cancel) {}
             } message: {
-                Text("This permanently removes this baby profile and all of their logged sleep sessions.")
+                if selectedBaby?.isOwnedByCurrentUser == false {
+                    Text("This removes this shared baby from your device without deleting the owner's sleep history.")
+                } else {
+                    Text("This permanently removes this baby profile and all of their logged sleep sessions.")
+                }
+            }
+            .sheet(item: $activeShareSession) { session in
+                CloudSharingSheet(
+                    share: session.share,
+                    container: session.container,
+                    babyTitle: session.baby.displayName(),
+                    onDidSave: {
+                        CloudKitSyncManager.shared.handleShareSaved(for: session.baby)
+                    },
+                    onDidStop: {
+                        CloudKitSyncManager.shared.handleShareStopped(for: session.baby)
+                        activeShareSession = nil
+                    },
+                    onError: { error in
+                        errorMessage = error.localizedDescription
+                    }
+                )
             }
             .alert("Unable to Save", isPresented: Binding(
                 get: { errorMessage != nil },
@@ -140,6 +174,12 @@ struct BabyProfileSheet: View {
                             Text(baby.displayName(fallbackIndex: index))
                                 .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(isSelected ? SlumberTheme.background : SlumberTheme.textPrimary)
+
+                            if baby.isShared {
+                                Image(systemName: "person.2.fill")
+                                    .font(.caption2)
+                                    .foregroundStyle(isSelected ? SlumberTheme.background.opacity(0.85) : SlumberTheme.textSecondary)
+                            }
                         }
                         .padding(.horizontal, 12)
                         .padding(.vertical, 8)
@@ -349,6 +389,90 @@ struct BabyProfileSheet: View {
         )
     }
 
+    // MARK: - iCloud Sharing Card
+
+    private func sharingCard(for baby: Baby) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 12) {
+                ZStack {
+                    Circle()
+                        .fill(selectedColor.tint)
+                        .frame(width: 36, height: 36)
+
+                    Image(systemName: baby.isShared ? "person.2.fill" : "person.badge.plus")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(selectedColor.color)
+                }
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(
+                        !baby.isOwnedByCurrentUser
+                            ? "Shared with You"
+                            : (baby.isSharedWithOthers ? "Shared via iCloud" : "Share with Caregivers")
+                    )
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(SlumberTheme.textPrimary)
+
+                    Text(
+                        !baby.isOwnedByCurrentUser
+                            ? "Sleep logs stay in sync with everyone on this share."
+                            : "Invite a partner or caregiver over iCloud so sleep logs sync automatically."
+                    )
+                    .font(.caption)
+                    .foregroundStyle(SlumberTheme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                }
+
+                Spacer(minLength: 0)
+            }
+
+            Button {
+                Task {
+                    await startSharing(baby: baby)
+                }
+            } label: {
+                HStack(spacing: 8) {
+                    if isPreparingShare {
+                        ProgressView()
+                            .tint(selectedColor.color)
+                            .scaleEffect(0.85)
+                    } else {
+                        Image(systemName: baby.isShared ? "person.2" : "square.and.arrow.up")
+                            .font(.subheadline.weight(.semibold))
+                    }
+                    Text(
+                        isPreparingShare
+                            ? "Preparing iCloud Share..."
+                            : (baby.isShared ? "Manage Sharing" : "Share Baby")
+                    )
+                    .font(.subheadline.weight(.semibold))
+                }
+                .foregroundStyle(selectedColor.color)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 12)
+                .background(
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill(selectedColor.tint)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .strokeBorder(selectedColor.border, lineWidth: 1)
+                )
+            }
+            .buttonStyle(.plain)
+            .disabled(isPreparingShare)
+        }
+        .padding(18)
+        .background(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .fill(SlumberTheme.cardBackground)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .strokeBorder(SlumberTheme.cardBorder, lineWidth: 1)
+        )
+    }
+
     // MARK: - Actions
 
     private var addAnotherBabyButton: some View {
@@ -381,9 +505,9 @@ struct BabyProfileSheet: View {
             showDeleteConfirmation = true
         } label: {
             HStack(spacing: 8) {
-                Image(systemName: "trash")
+                Image(systemName: selectedBaby?.isOwnedByCurrentUser == false ? "rectangle.portrait.and.arrow.right" : "trash")
                     .font(.subheadline.weight(.semibold))
-                Text("Remove Baby")
+                Text(selectedBaby?.isOwnedByCurrentUser == false ? "Leave Shared Baby" : "Remove Baby")
                     .font(.subheadline.weight(.semibold))
             }
             .foregroundStyle(SlumberTheme.destructive)
@@ -445,6 +569,26 @@ struct BabyProfileSheet: View {
             WidgetCenter.shared.reloadAllTimelines()
             ControlCenter.shared.reloadAllControls()
             dismiss()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    private func startSharing(baby: Baby) async {
+        isPreparingShare = true
+        defer { isPreparingShare = false }
+
+        do {
+            // Persist any unsaved name/color/birthDate edits before generating the share.
+            let birthDateToSave: Date? = hasBirthDate ? selectedBirthDate : nil
+            try TrackingManager.shared.updateBaby(
+                baby,
+                name: nameInput,
+                birthDate: birthDateToSave,
+                color: selectedColor
+            )
+            let (share, container) = try await CloudKitSyncManager.shared.prepareShare(for: baby)
+            activeShareSession = ActiveCloudShareSession(share: share, container: container, baby: baby)
         } catch {
             errorMessage = error.localizedDescription
         }

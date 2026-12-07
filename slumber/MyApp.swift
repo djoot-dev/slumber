@@ -3,6 +3,8 @@ import SwiftUI
 
 @main
 struct MyApp: App {
+    @UIApplicationDelegateAdaptor(SlumberAppDelegate.self) private var appDelegate
+
     var body: some Scene {
         WindowGroup {
             #if DEBUG
@@ -14,11 +16,17 @@ struct MyApp: App {
                 ContentView()
                     .preferredColorScheme(.dark)
                     .modelContainer(SharedModelContainer.shared.container)
+                    .task {
+                        CloudKitSyncManager.shared.start()
+                    }
             }
             #else
             ContentView()
                 .preferredColorScheme(.dark)
                 .modelContainer(SharedModelContainer.shared.container)
+                .task {
+                    CloudKitSyncManager.shared.start()
+                }
             #endif
         }
     }
