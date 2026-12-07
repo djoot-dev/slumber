@@ -13,6 +13,7 @@ final class SharedModelContainer: Sendable {
 
     private init() {
         let schema = Schema([
+            Baby.self,
             TrackingEvent.self
         ])
 

@@ -1,5 +1,102 @@
 import AppIntents
+import Foundation
 import WidgetKit
+
+// MARK: - Baby AppEntity
+
+/// Lightweight `AppEntity` wrapper representing a `Baby` for Widgets, Control Center, and Siri/Shortcuts.
+struct BabyEntity: AppEntity, Sendable {
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Baby"
+    static let defaultQuery = BabyEntityQuery()
+
+    let id: UUID
+    let name: String
+    let colorToken: String
+
+    var displayRepresentation: DisplayRepresentation {
+        DisplayRepresentation(title: "\(name)")
+    }
+
+    init(id: UUID, name: String, colorToken: String = BabyColor.amber.rawValue) {
+        self.id = id
+        self.name = name
+        self.colorToken = colorToken
+    }
+}
+
+struct BabyEntityQuery: EntityQuery {
+    @MainActor
+    func entities(for identifiers: [BabyEntity.ID]) async throws -> [BabyEntity] {
+        let babies = try TrackingManager.shared.fetchBabies()
+        return babies.enumerated().compactMap { index, baby in
+            guard identifiers.contains(baby.id) else { return nil }
+            return BabyEntity(
+                id: baby.id,
+                name: baby.displayName(fallbackIndex: index),
+                colorToken: baby.colorToken
+            )
+        }
+    }
+
+    @MainActor
+    func suggestedEntities() async throws -> [BabyEntity] {
+        let babies = try TrackingManager.shared.fetchBabies()
+        return babies.enumerated().map { index, baby in
+            BabyEntity(
+                id: baby.id,
+                name: baby.displayName(fallbackIndex: index),
+                colorToken: baby.colorToken
+            )
+        }
+    }
+
+    @MainActor
+    func defaultResult() async -> BabyEntity? {
+        guard let babies = try? TrackingManager.shared.fetchBabies(),
+              let first = babies.first else {
+            return nil
+        }
+        return BabyEntity(
+            id: first.id,
+            name: first.displayName(fallbackIndex: 0),
+            colorToken: first.colorToken
+        )
+    }
+}
+
+// MARK: - Widget & Control Configuration Intents
+
+/// Configuration intent allowing a Home/Lock Screen widget to optionally pin to a specific baby.
+struct SelectBabyWidgetIntent: WidgetConfigurationIntent {
+    static let title: LocalizedStringResource = "Select Baby"
+    static let description = IntentDescription("Choose which baby to display, or leave empty to show all automatically.")
+
+    @Parameter(title: "Baby")
+    var baby: BabyEntity?
+
+    init() {}
+
+    init(baby: BabyEntity?) {
+        self.baby = baby
+    }
+}
+
+/// Configuration intent allowing a Control Center toggle to optionally pin to a specific baby.
+struct SelectBabyControlIntent: ControlConfigurationIntent {
+    static let title: LocalizedStringResource = "Select Baby"
+    static let description = IntentDescription("Choose which baby this control tracks.")
+
+    @Parameter(title: "Baby")
+    var baby: BabyEntity?
+
+    init() {}
+
+    init(baby: BabyEntity?) {
+        self.baby = baby
+    }
+}
+
+// MARK: - Sleep Tracking Intents
 
 /// Toggles the active sleep tracking session and reloads all widget timelines.
 struct ToggleSleepIntent: AppIntent, LiveActivityIntent {
@@ -7,9 +104,48 @@ struct ToggleSleepIntent: AppIntent, LiveActivityIntent {
     static let description = IntentDescription("Starts or stops tracking a sleep session.")
     static let openAppWhenRun: Bool = false
 
+    @Parameter(title: "Baby")
+    var baby: BabyEntity?
+
+    init() {}
+
+    init(baby: BabyEntity?) {
+        self.baby = baby
+    }
+
+    init(babyID: UUID?, babyName: String = "", colorToken: String = BabyColor.amber.rawValue) {
+        if let babyID {
+            self.baby = BabyEntity(
+                id: babyID,
+                name: babyName.isEmpty ? "Baby" : babyName,
+                colorToken: colorToken
+            )
+        }
+    }
+
     @MainActor
     func perform() async throws -> some IntentResult {
-        try await TrackingManager.shared.toggleEvent(type: .sleep)
+        let targetBabyID: UUID?
+        if let baby {
+            targetBabyID = baby.id
+        } else {
+            let babies = try TrackingManager.shared.fetchBabies()
+            if babies.count > 1 {
+                let choices = babies.enumerated().map { index, item in
+                    BabyEntity(
+                        id: item.id,
+                        name: item.displayName(fallbackIndex: index),
+                        colorToken: item.colorToken
+                    )
+                }
+                let selected = try await $baby.requestDisambiguation(among: choices)
+                targetBabyID = selected.id
+            } else {
+                targetBabyID = babies.first?.id
+            }
+        }
+
+        try await TrackingManager.shared.toggleEvent(type: .sleep, for: targetBabyID)
         WidgetCenter.shared.reloadAllTimelines()
         ControlCenter.shared.reloadAllControls()
         return .result()
@@ -22,9 +158,48 @@ struct TogglePauseSleepIntent: AppIntent, LiveActivityIntent {
     static let description = IntentDescription("Pauses or resumes the currently active sleep session.")
     static let openAppWhenRun: Bool = false
 
+    @Parameter(title: "Baby")
+    var baby: BabyEntity?
+
+    init() {}
+
+    init(baby: BabyEntity?) {
+        self.baby = baby
+    }
+
+    init(babyID: UUID?, babyName: String = "", colorToken: String = BabyColor.amber.rawValue) {
+        if let babyID {
+            self.baby = BabyEntity(
+                id: babyID,
+                name: babyName.isEmpty ? "Baby" : babyName,
+                colorToken: colorToken
+            )
+        }
+    }
+
     @MainActor
     func perform() async throws -> some IntentResult {
-        try await TrackingManager.shared.togglePause(type: .sleep)
+        let targetBabyID: UUID?
+        if let baby {
+            targetBabyID = baby.id
+        } else {
+            let babies = try TrackingManager.shared.fetchBabies()
+            if babies.count > 1 {
+                let choices = babies.enumerated().map { index, item in
+                    BabyEntity(
+                        id: item.id,
+                        name: item.displayName(fallbackIndex: index),
+                        colorToken: item.colorToken
+                    )
+                }
+                let selected = try await $baby.requestDisambiguation(among: choices)
+                targetBabyID = selected.id
+            } else {
+                targetBabyID = babies.first?.id
+            }
+        }
+
+        try await TrackingManager.shared.togglePause(type: .sleep, for: targetBabyID)
         WidgetCenter.shared.reloadAllTimelines()
         ControlCenter.shared.reloadAllControls()
         return .result()
@@ -40,12 +215,22 @@ struct SetSleepStateIntent: SetValueIntent, LiveActivityIntent {
     @Parameter(title: "Sleeping")
     var value: Bool
 
+    @Parameter(title: "Baby")
+    var baby: BabyEntity?
+
+    init() {}
+
+    init(baby: BabyEntity?) {
+        self.baby = baby
+    }
+
     @MainActor
     func perform() async throws -> some IntentResult {
-        let activeSleep = try await TrackingManager.shared.fetchActiveEvent(type: .sleep)
+        let targetBaby = try TrackingManager.shared.resolveBaby(id: baby?.id)
+        let activeSleep = try await TrackingManager.shared.fetchActiveEvent(type: .sleep, for: targetBaby.id)
         let isCurrentlySleeping = activeSleep != nil
         if value != isCurrentlySleeping {
-            try await TrackingManager.shared.toggleEvent(type: .sleep)
+            try await TrackingManager.shared.toggleEvent(type: .sleep, for: targetBaby.id)
         }
         WidgetCenter.shared.reloadAllTimelines()
         ControlCenter.shared.reloadAllControls()

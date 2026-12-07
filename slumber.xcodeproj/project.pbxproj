@@ -26,6 +26,8 @@
 		AA000001000000000000000E /* BabyProfileStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000010000000000000107 /* BabyProfileStore.swift */; };
 		AA000001000000000000000F /* SleepPredictionEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000010000000000000108 /* SleepPredictionEngine.swift */; };
 		AA0000010000000000000010 /* SleepPredictionEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000010000000000000108 /* SleepPredictionEngine.swift */; };
+		AA0000010000000000000011 /* Baby.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000010000000000000109 /* Baby.swift */; };
+		AA0000010000000000000012 /* Baby.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000010000000000000109 /* Baby.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -64,6 +66,7 @@
 		AA0000010000000000000106 /* SleepActivityAttributes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SleepActivityAttributes.swift; sourceTree = "<group>"; };
 		AA0000010000000000000107 /* BabyProfileStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BabyProfileStore.swift; sourceTree = "<group>"; };
 		AA0000010000000000000108 /* SleepPredictionEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SleepPredictionEngine.swift; sourceTree = "<group>"; };
+		AA0000010000000000000109 /* Baby.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Baby.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -149,6 +152,7 @@
 				AA0000010000000000000106 /* SleepActivityAttributes.swift */,
 				AA0000010000000000000107 /* BabyProfileStore.swift */,
 				AA0000010000000000000108 /* SleepPredictionEngine.swift */,
+				AA0000010000000000000109 /* Baby.swift */,
 			);
 			path = Shared;
 			sourceTree = "<group>";
@@ -259,6 +263,7 @@
 				AA000001000000000000000B /* SleepActivityAttributes.swift in Sources */,
 				AA000001000000000000000D /* BabyProfileStore.swift in Sources */,
 				AA000001000000000000000F /* SleepPredictionEngine.swift in Sources */,
+				AA0000010000000000000011 /* Baby.swift in Sources */,
 			);
 		};
 		65B9763F30C5E12D00966935 /* Sources */ = {
@@ -272,6 +277,7 @@
 				AA000001000000000000000C /* SleepActivityAttributes.swift in Sources */,
 				AA000001000000000000000E /* BabyProfileStore.swift in Sources */,
 				AA0000010000000000000010 /* SleepPredictionEngine.swift in Sources */,
+				AA0000010000000000000012 /* Baby.swift in Sources */,
 			);
 		};
 /* End PBXSourcesBuildPhase section */
@@ -515,7 +521,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = SlumberWidgets/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = SlumberWidgets;
-				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright © 2026 djoot-dev. All rights reserved.";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -550,7 +556,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = SlumberWidgets/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = SlumberWidgets;
-				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright © 2026 djoot-dev. All rights reserved.";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",

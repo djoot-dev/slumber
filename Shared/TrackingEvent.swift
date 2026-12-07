@@ -12,6 +12,7 @@ final class TrackingEvent {
     var metadata: [String: String]
     var pausedAt: Date?
     var totalPausedDuration: TimeInterval = 0
+    var baby: Baby?
 
     /// Whether the event is currently ongoing (`endTime == nil`).
     var isActive: Bool {
@@ -51,7 +52,8 @@ final class TrackingEvent {
         notes: String? = nil,
         metadata: [String: String] = [:],
         pausedAt: Date? = nil,
-        totalPausedDuration: TimeInterval = 0
+        totalPausedDuration: TimeInterval = 0,
+        baby: Baby? = nil
     ) {
         self.id = id
         self.type = type
@@ -61,5 +63,6 @@ final class TrackingEvent {
         self.metadata = metadata
         self.pausedAt = pausedAt
         self.totalPausedDuration = totalPausedDuration
+        self.baby = baby
     }
 }

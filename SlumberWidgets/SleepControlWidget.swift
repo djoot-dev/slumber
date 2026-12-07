@@ -4,12 +4,35 @@ import WidgetKit
 
 // MARK: - Sleep Toggle Control
 
-struct SleepControlProvider: ControlValueProvider {
-    var previewValue: Bool { false }
+struct SleepControlState: Sendable {
+    let isSleeping: Bool
+    let baby: BabyEntity?
+    let label: String
+}
 
-    func currentValue() async throws -> Bool {
-        let activeSleep = try await TrackingManager.shared.fetchActiveEvent(type: .sleep)
-        return activeSleep != nil
+struct SleepControlProvider: AppIntentControlValueProvider {
+    func previewValue(configuration: SelectBabyControlIntent) -> SleepControlState {
+        SleepControlState(
+            isSleeping: false,
+            baby: configuration.baby,
+            label: configuration.baby?.name ?? "Sleep"
+        )
+    }
+
+    func currentValue(configuration: SelectBabyControlIntent) async throws -> SleepControlState {
+        let targetBaby = try await TrackingManager.shared.resolveBaby(id: configuration.baby?.id)
+        let activeSleep = try await TrackingManager.shared.fetchActiveEvent(type: .sleep, for: targetBaby.id)
+        let entity = BabyEntity(
+            id: targetBaby.id,
+            name: targetBaby.displayName(),
+            colorToken: targetBaby.colorToken
+        )
+        let label = targetBaby.hasName ? targetBaby.trimmedName : "Sleep"
+        return SleepControlState(
+            isSleeping: activeSleep != nil,
+            baby: entity,
+            label: label
+        )
     }
 }
 
@@ -17,11 +40,14 @@ struct SleepControlWidget: ControlWidget {
     static let kind = "SleepControlWidget"
 
     var body: some ControlWidgetConfiguration {
-        StaticControlConfiguration(kind: Self.kind, provider: SleepControlProvider()) { isSleeping in
+        AppIntentControlConfiguration(
+            kind: Self.kind,
+            provider: SleepControlProvider()
+        ) { state in
             ControlWidgetToggle(
-                "Sleep",
-                isOn: isSleeping,
-                action: SetSleepStateIntent()
+                state.label,
+                isOn: state.isSleeping,
+                action: SetSleepStateIntent(baby: state.baby)
             ) { isOn in
                 Label(
                     isOn ? "Sleeping" : "Awake",
@@ -39,18 +65,26 @@ struct SleepControlWidget: ControlWidget {
 struct PauseSleepControlState: Sendable {
     let isSleeping: Bool
     let isPaused: Bool
+    let baby: BabyEntity?
 }
 
-struct PauseSleepControlProvider: ControlValueProvider {
-    var previewValue: PauseSleepControlState {
-        PauseSleepControlState(isSleeping: true, isPaused: false)
+struct PauseSleepControlProvider: AppIntentControlValueProvider {
+    func previewValue(configuration: SelectBabyControlIntent) -> PauseSleepControlState {
+        PauseSleepControlState(isSleeping: true, isPaused: false, baby: configuration.baby)
     }
 
-    func currentValue() async throws -> PauseSleepControlState {
-        let activeSleep = try await TrackingManager.shared.fetchActiveEvent(type: .sleep)
+    func currentValue(configuration: SelectBabyControlIntent) async throws -> PauseSleepControlState {
+        let targetBaby = try await TrackingManager.shared.resolveBaby(id: configuration.baby?.id)
+        let activeSleep = try await TrackingManager.shared.fetchActiveEvent(type: .sleep, for: targetBaby.id)
+        let entity = BabyEntity(
+            id: targetBaby.id,
+            name: targetBaby.displayName(),
+            colorToken: targetBaby.colorToken
+        )
         return PauseSleepControlState(
             isSleeping: activeSleep != nil,
-            isPaused: activeSleep?.isPaused ?? false
+            isPaused: activeSleep?.isPaused ?? false,
+            baby: entity
         )
     }
 }
@@ -59,8 +93,11 @@ struct PauseSleepControlWidget: ControlWidget {
     static let kind = "PauseSleepControlWidget"
 
     var body: some ControlWidgetConfiguration {
-        StaticControlConfiguration(kind: Self.kind, provider: PauseSleepControlProvider()) { state in
-            ControlWidgetButton(action: TogglePauseSleepIntent()) {
+        AppIntentControlConfiguration(
+            kind: Self.kind,
+            provider: PauseSleepControlProvider()
+        ) { state in
+            ControlWidgetButton(action: TogglePauseSleepIntent(baby: state.baby)) {
                 Label(
                     state.isPaused ? "Resume Sleep" : "Pause Sleep",
                     systemImage: state.isPaused ? "play.circle.fill" : "pause.circle.fill"

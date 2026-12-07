@@ -2,7 +2,7 @@ import ActivityKit
 import Foundation
 import SwiftData
 
-/// Service responsible for creating, querying, updating, and deleting `TrackingEvent` records.
+/// Service responsible for creating, querying, updating, and deleting `Baby` and `TrackingEvent` records.
 @MainActor
 final class TrackingManager {
     static let shared = TrackingManager()
@@ -17,11 +17,120 @@ final class TrackingManager {
         self.modelContext = modelContext
     }
 
-    /// Starts a new event of `type` if none is active, or ends the active one by setting `endTime = Date()`.
+    // MARK: - Babies & Migration
+
+    /// Ensures at least one `Baby` exists (migrating legacy `BabyProfileStore.birthDate` and any
+    /// orphaned `TrackingEvent` rows) and returns all babies ordered by `sortOrder` then `createdAt`.
     @discardableResult
-    func toggleEvent(type: EventType) async throws -> TrackingEvent {
+    func fetchBabies() throws -> [Baby] {
+        let descriptor = FetchDescriptor<Baby>(
+            sortBy: [
+                SortDescriptor(\.sortOrder, order: .forward),
+                SortDescriptor(\.createdAt, order: .forward)
+            ]
+        )
+        var babies = try modelContext.fetch(descriptor)
+        var needsSave = false
+
+        if babies.isEmpty {
+            let migratedBaby = Baby(
+                name: "",
+                birthDate: BabyProfileStore.birthDate,
+                colorToken: BabyColor.amber.rawValue,
+                sortOrder: 0
+            )
+            modelContext.insert(migratedBaby)
+            babies = [migratedBaby]
+            needsSave = true
+        }
+
+        if let primaryBaby = babies.first {
+            let orphanedDescriptor = FetchDescriptor<TrackingEvent>(
+                predicate: #Predicate { $0.baby == nil }
+            )
+            let orphanedEvents = try modelContext.fetch(orphanedDescriptor)
+            if !orphanedEvents.isEmpty {
+                for event in orphanedEvents {
+                    event.baby = primaryBaby
+                }
+                needsSave = true
+            }
+        }
+
+        if needsSave {
+            try modelContext.save()
+        }
+
+        return babies
+    }
+
+    /// Returns the `Baby` matching `id`, or `nil` if not found.
+    func fetchBaby(id: UUID) throws -> Baby? {
+        let babies = try fetchBabies()
+        return babies.first { $0.id == id }
+    }
+
+    /// Resolves a target baby by optional `babyID`, falling back to the primary baby.
+    @discardableResult
+    func resolveBaby(id: UUID?) throws -> Baby {
+        let babies = try fetchBabies()
+        if let id, let match = babies.first(where: { $0.id == id }) {
+            return match
+        }
+        return babies[0]
+    }
+
+    /// Creates and persists a new `Baby`.
+    @discardableResult
+    func addBaby(name: String, birthDate: Date?, color: BabyColor) throws -> Baby {
+        let existing = try fetchBabies()
+        let nextOrder = (existing.map(\.sortOrder).max() ?? -1) + 1
+        let baby = Baby(
+            name: name.trimmingCharacters(in: .whitespacesAndNewlines),
+            birthDate: birthDate,
+            colorToken: color.rawValue,
+            sortOrder: nextOrder
+        )
+        modelContext.insert(baby)
+        try modelContext.save()
+        return baby
+    }
+
+    /// Updates an existing `Baby`'s profile fields.
+    func updateBaby(_ baby: Baby, name: String, birthDate: Date?, color: BabyColor) throws {
+        baby.name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        baby.birthDate = birthDate
+        baby.colorToken = color.rawValue
+        try modelContext.save()
+    }
+
+    /// Deletes a `Baby` and its associated events, ending any active Live Activities for that baby.
+    func deleteBaby(_ baby: Baby) async throws {
+        let babyID = baby.id
+        let eventIDs = Set(baby.events.map(\.id))
+        modelContext.delete(baby)
+        try modelContext.save()
+
+        for activity in Activity<SleepActivityAttributes>.activities {
+            if activity.attributes.babyID == babyID || eventIDs.contains(activity.attributes.eventID) {
+                await activity.end(nil, dismissalPolicy: .immediate)
+            }
+        }
+
+        // Keep at least one default baby record so tracking always stays zero-friction.
+        _ = try fetchBabies()
+    }
+
+    // MARK: - Tracking Events
+
+    /// Starts a new event of `type` for `babyID` (or the primary baby) if none is active,
+    /// or ends the active one by setting `endTime = Date()`.
+    @discardableResult
+    func toggleEvent(type: EventType, for babyID: UUID? = nil) async throws -> TrackingEvent {
+        let targetBaby = try resolveBaby(id: babyID)
         let now = Date()
-        if let activeEvent = try await fetchActiveEvent(type: type) {
+
+        if let activeEvent = try await fetchActiveEvent(type: type, for: targetBaby.id) {
             if let pausedAt = activeEvent.pausedAt {
                 activeEvent.totalPausedDuration += max(0, now.timeIntervalSince(pausedAt))
                 activeEvent.pausedAt = nil
@@ -29,24 +138,25 @@ final class TrackingManager {
             activeEvent.endTime = now
             try modelContext.save()
             if type == .sleep {
-                await endAllSleepLiveActivities()
+                await endSleepLiveActivities(matching: activeEvent.id, babyID: targetBaby.id)
             }
             return activeEvent
         }
 
-        let newEvent = TrackingEvent(type: type, startTime: now)
+        let newEvent = TrackingEvent(type: type, startTime: now, baby: targetBaby)
         modelContext.insert(newEvent)
         try modelContext.save()
         if type == .sleep {
-            await startSleepLiveActivity(for: newEvent)
+            await startSleepLiveActivity(for: newEvent, baby: targetBaby)
         }
         return newEvent
     }
 
-    /// Pauses the active event of `type` if running, or resumes it if paused.
+    /// Pauses the active event of `type` for `babyID` (or the primary baby) if running, or resumes it if paused.
     @discardableResult
-    func togglePause(type: EventType) async throws -> TrackingEvent? {
-        guard let activeEvent = try await fetchActiveEvent(type: type) else {
+    func togglePause(type: EventType, for babyID: UUID? = nil) async throws -> TrackingEvent? {
+        let targetBaby = try resolveBaby(id: babyID)
+        guard let activeEvent = try await fetchActiveEvent(type: type, for: targetBaby.id) else {
             return nil
         }
 
@@ -65,25 +175,38 @@ final class TrackingManager {
         return activeEvent
     }
 
-    /// Returns the currently active (ongoing) event for the given `type`, if one exists.
-    func fetchActiveEvent(type: EventType) async throws -> TrackingEvent? {
+    /// Returns the currently active (ongoing) event for the given `type` (optionally scoped to `babyID`).
+    func fetchActiveEvent(type: EventType, for babyID: UUID? = nil) async throws -> TrackingEvent? {
+        _ = try fetchBabies()
         let descriptor = FetchDescriptor<TrackingEvent>(
             predicate: #Predicate { $0.endTime == nil },
             sortBy: [SortDescriptor(\.startTime, order: .reverse)]
         )
         let activeEvents = try modelContext.fetch(descriptor)
-        return activeEvents.first { $0.type == type }
+        return activeEvents.first { event in
+            guard event.type == type else { return false }
+            if let babyID {
+                return event.baby?.id == babyID
+            }
+            return true
+        }
     }
 
-    /// Returns up to `limit` most recent events ordered by `startTime` descending.
-    func fetchRecentEvents(limit: Int) async throws -> [TrackingEvent] {
+    /// Returns up to `limit` most recent events ordered by `startTime` descending (optionally scoped to `babyID`).
+    func fetchRecentEvents(limit: Int, for babyID: UUID? = nil) async throws -> [TrackingEvent] {
         guard limit > 0 else { return [] }
+        _ = try fetchBabies()
 
         var descriptor = FetchDescriptor<TrackingEvent>(
             sortBy: [SortDescriptor(\.startTime, order: .reverse)]
         )
-        descriptor.fetchLimit = limit
-        return try modelContext.fetch(descriptor)
+        if babyID == nil {
+            descriptor.fetchLimit = limit
+            return try modelContext.fetch(descriptor)
+        }
+
+        let allEvents = try modelContext.fetch(descriptor)
+        return Array(allEvents.filter { $0.baby?.id == babyID }.prefix(limit))
     }
 
     /// Updates the start and optional end times of an existing event and persists the change.
@@ -102,7 +225,7 @@ final class TrackingManager {
 
         if event.type == .sleep {
             if endTime != nil {
-                await endAllSleepLiveActivities()
+                await endSleepLiveActivities(matching: event.id, babyID: event.baby?.id)
             } else {
                 await updateSleepLiveActivities(for: event)
             }
@@ -111,15 +234,14 @@ final class TrackingManager {
 
     /// Deletes an event from the persistent store.
     func deleteEvent(_ event: TrackingEvent) async throws {
-        let isActiveSleep = event.type == .sleep && event.isActive
         let deletedEventID = event.id
+        let babyID = event.baby?.id
+        let isSleep = event.type == .sleep
         modelContext.delete(event)
         try modelContext.save()
 
-        if isActiveSleep {
-            await endAllSleepLiveActivities()
-        } else if event.type == .sleep {
-            await endSleepLiveActivities(matching: deletedEventID)
+        if isSleep {
+            await endSleepLiveActivities(matching: deletedEventID, babyID: babyID)
         }
     }
 
@@ -139,11 +261,17 @@ final class TrackingManager {
         )
     }
 
-    private func startSleepLiveActivity(for event: TrackingEvent) async {
-        await endAllSleepLiveActivities()
+    private func startSleepLiveActivity(for event: TrackingEvent, baby: Baby) async {
+        // End any stale Live Activity for this same baby, while preserving other babies' activities.
+        await endSleepLiveActivities(matching: event.id, babyID: baby.id)
         guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
 
-        let attributes = SleepActivityAttributes(eventID: event.id)
+        let attributes = SleepActivityAttributes(
+            eventID: event.id,
+            babyID: baby.id,
+            babyName: baby.trimmedName,
+            babyColorToken: baby.colorToken
+        )
         let contentState = makeContentState(for: event)
         let content = ActivityContent(state: contentState, staleDate: nil)
 
@@ -158,20 +286,19 @@ final class TrackingManager {
         let contentState = makeContentState(for: event)
         let content = ActivityContent(state: contentState, staleDate: nil)
 
-        for activity in Activity<SleepActivityAttributes>.activities {
+        for activity in Activity<SleepActivityAttributes>.activities where activity.attributes.eventID == event.id {
             await activity.update(content)
         }
     }
 
-    private func endAllSleepLiveActivities() async {
+    private func endSleepLiveActivities(matching eventID: UUID, babyID: UUID?) async {
         for activity in Activity<SleepActivityAttributes>.activities {
-            await activity.end(nil, dismissalPolicy: .immediate)
-        }
-    }
-
-    private func endSleepLiveActivities(matching eventID: UUID) async {
-        for activity in Activity<SleepActivityAttributes>.activities where activity.attributes.eventID == eventID {
-            await activity.end(nil, dismissalPolicy: .immediate)
+            let matchesEvent = activity.attributes.eventID == eventID
+            let matchesBaby = babyID != nil && activity.attributes.babyID == babyID
+            let isLegacyUnscoped = activity.attributes.babyID == nil
+            if matchesEvent || matchesBaby || isLegacyUnscoped {
+                await activity.end(nil, dismissalPolicy: .immediate)
+            }
         }
     }
 }

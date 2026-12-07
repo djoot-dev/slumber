@@ -4,25 +4,43 @@ import SwiftUI
 
 /// Visualizes multi-day sleep patterns with Swift Charts (daily totals + 24-hour rhythm).
 struct TrendsView: View {
+    @Query(sort: [
+        SortDescriptor(\Baby.sortOrder, order: .forward),
+        SortDescriptor(\Baby.createdAt, order: .forward)
+    ])
+    private var babies: [Baby]
+
     @Query(sort: \TrackingEvent.startTime, order: .reverse)
     private var allEvents: [TrackingEvent]
 
-    @AppStorage(BabyProfileStore.birthDateKey, store: BabyProfileStore.userDefaults)
-    private var birthDateTimestamp: Double = 0
-
+    @State private var selectedBabyID: UUID?
     @State private var selectedRange: SleepPeriodRange = .sevenDays
     @State private var selectedDay: Date?
 
+    private var selectedBaby: Baby? {
+        if let selectedBabyID, let match = babies.first(where: { $0.id == selectedBabyID }) {
+            return match
+        }
+        return babies.first
+    }
+
+    private var filteredEvents: [TrackingEvent] {
+        guard babies.count > 1, let selectedBaby else {
+            return allEvents
+        }
+        return allEvents.filter { $0.baby?.id == selectedBaby.id }
+    }
+
     private var babyBirthDate: Date? {
-        birthDateTimestamp > 0 ? Date(timeIntervalSince1970: birthDateTimestamp) : nil
+        selectedBaby?.birthDate
     }
 
     private var summary: SleepTrendsSummary {
-        SleepChartDataBuilder.build(from: allEvents, range: selectedRange)
+        SleepChartDataBuilder.build(from: filteredEvents, range: selectedRange)
     }
 
     private var prediction: SleepPrediction? {
-        SleepPredictionEngine.predict(from: allEvents, birthDate: babyBirthDate)
+        SleepPredictionEngine.predict(from: filteredEvents, birthDate: babyBirthDate)
     }
 
     private var selectedDailyTotal: DailySleepTotal? {
@@ -34,6 +52,10 @@ struct TrendsView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 16) {
+                if babies.count > 1 {
+                    babyPickerStrip
+                }
+
                 periodPicker
 
                 if summary.hasAnyData {
@@ -54,6 +76,44 @@ struct TrendsView: View {
         .toolbarColorScheme(.dark, for: .navigationBar)
         .onChange(of: selectedRange) { _, _ in
             selectedDay = nil
+        }
+        .onChange(of: selectedBabyID) { _, _ in
+            selectedDay = nil
+        }
+    }
+
+    // MARK: - Baby Picker
+
+    private var babyPickerStrip: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(Array(babies.enumerated()), id: \.element.id) { index, baby in
+                    let isSelected = selectedBaby?.id == baby.id
+                    Button {
+                        selectedBabyID = baby.id
+                    } label: {
+                        HStack(spacing: 6) {
+                            Circle()
+                                .fill(baby.accentColor.color)
+                                .frame(width: 8, height: 8)
+                            Text(baby.displayName(fallbackIndex: index))
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(isSelected ? SlumberTheme.background : SlumberTheme.textPrimary)
+                        }
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 8)
+                        .background(
+                            Capsule(style: .continuous)
+                                .fill(isSelected ? baby.accentColor.color : SlumberTheme.cardBackground)
+                        )
+                        .overlay(
+                            Capsule(style: .continuous)
+                                .strokeBorder(isSelected ? Color.clear : SlumberTheme.cardBorder, lineWidth: 1)
+                        )
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
         }
     }
 

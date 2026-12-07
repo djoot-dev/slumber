@@ -6,8 +6,15 @@ import WidgetKit
 struct EditEventSheet: View {
     @Environment(\.dismiss) private var dismiss
 
+    @Query(sort: [
+        SortDescriptor(\Baby.sortOrder, order: .forward),
+        SortDescriptor(\Baby.createdAt, order: .forward)
+    ])
+    private var babies: [Baby]
+
     let event: TrackingEvent
 
+    @State private var selectedBabyID: UUID?
     @State private var startTime: Date
     @State private var endTime: Date?
     @State private var isProcessing = false
@@ -18,6 +25,7 @@ struct EditEventSheet: View {
 
     init(event: TrackingEvent) {
         self.event = event
+        _selectedBabyID = State(initialValue: event.baby?.id)
         _startTime = State(initialValue: event.startTime)
         _endTime = State(initialValue: event.endTime)
     }
@@ -42,6 +50,9 @@ struct EditEventSheet: View {
             ScrollView {
                 VStack(spacing: 18) {
                     durationBanner
+                    if babies.count > 1 {
+                        babyPickerCard
+                    }
                     startTimeCard
                     endTimeCard
                     deleteButton
@@ -99,6 +110,51 @@ struct EditEventSheet: View {
     }
 
     // MARK: - Subviews
+
+    private var babyPickerCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Baby")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(SlumberTheme.textSecondary)
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(Array(babies.enumerated()), id: \.element.id) { index, baby in
+                        let isSelected = selectedBabyID == baby.id
+                        Button {
+                            selectedBabyID = baby.id
+                        } label: {
+                            HStack(spacing: 6) {
+                                Circle()
+                                    .fill(baby.accentColor.color)
+                                    .frame(width: 8, height: 8)
+                                Text(baby.displayName(fallbackIndex: index))
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(isSelected ? SlumberTheme.background : SlumberTheme.textPrimary)
+                            }
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 8)
+                            .background(
+                                Capsule(style: .continuous)
+                                    .fill(isSelected ? baby.accentColor.color : SlumberTheme.elevatedControl)
+                            )
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(18)
+        .background(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .fill(SlumberTheme.cardBackground)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .strokeBorder(SlumberTheme.cardBorder, lineWidth: 1)
+        )
+    }
 
     private var durationBanner: some View {
         HStack {
@@ -331,6 +387,11 @@ struct EditEventSheet: View {
         defer { isProcessing = false }
 
         do {
+            if let selectedBabyID,
+               let targetBaby = babies.first(where: { $0.id == selectedBabyID }),
+               event.baby?.id != targetBaby.id {
+                event.baby = targetBaby
+            }
             try await TrackingManager.shared.updateEvent(
                 event,
                 startTime: startTime,

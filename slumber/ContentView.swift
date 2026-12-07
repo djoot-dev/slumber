@@ -5,20 +5,28 @@ import WidgetKit
 struct ContentView: View {
     @Environment(\.scenePhase) private var scenePhase
 
+    @Query(sort: [
+        SortDescriptor(\Baby.sortOrder, order: .forward),
+        SortDescriptor(\Baby.createdAt, order: .forward)
+    ])
+    private var babies: [Baby]
+
     @Query(sort: \TrackingEvent.startTime, order: .reverse)
     private var allEvents: [TrackingEvent]
 
-    @AppStorage(BabyProfileStore.birthDateKey, store: BabyProfileStore.userDefaults)
-    private var birthDateTimestamp: Double = 0
-
     @State private var selectedEvent: TrackingEvent?
+    @State private var profileSheetBabyID: UUID?
     @State private var showBabyProfile = false
-    @State private var isToggling = false
+    @State private var togglingBabyIDs: Set<UUID> = []
     @State private var errorMessage: String?
     @State private var lastRefreshDate = Date()
 
-    private var babyBirthDate: Date? {
-        birthDateTimestamp > 0 ? Date(timeIntervalSince1970: birthDateTimestamp) : nil
+    private var isMultiBaby: Bool {
+        babies.count > 1
+    }
+
+    private var primaryBaby: Baby? {
+        babies.first
     }
 
     private var sleepEvents: [TrackingEvent] {
@@ -27,22 +35,53 @@ struct ContentView: View {
         return allEvents.filter { $0.type == .sleep }
     }
 
-    private var activeSleep: TrackingEvent? {
-        sleepEvents.first { $0.isActive }
-    }
-
-    private var lastCompletedSleep: TrackingEvent? {
-        sleepEvents.first { !$0.isActive }
+    private func sleepEvents(for baby: Baby) -> [TrackingEvent] {
+        if babies.count <= 1 {
+            return sleepEvents
+        }
+        return sleepEvents.filter { $0.baby?.id == baby.id }
     }
 
     var body: some View {
         NavigationStack {
             List {
-                heroStatusCard
-                    .slumberListRow(insets: EdgeInsets(top: 12, leading: 16, bottom: 10, trailing: 16))
+                ForEach(Array(babies.enumerated()), id: \.element.id) { index, baby in
+                    let babyEvents = sleepEvents(for: baby)
+                    BabyHeroCard(
+                        baby: baby,
+                        fallbackIndex: index,
+                        isMultiBaby: isMultiBaby,
+                        events: babyEvents,
+                        isToggling: togglingBabyIDs.contains(baby.id),
+                        onToggleSleep: {
+                            Task {
+                                await toggleSleep(for: baby)
+                            }
+                        },
+                        onTogglePause: {
+                            Task {
+                                await togglePause(for: baby)
+                            }
+                        },
+                        onOpenProfile: {
+                            profileSheetBabyID = baby.id
+                            showBabyProfile = true
+                        }
+                    )
+                    .slumberListRow(
+                        insets: EdgeInsets(
+                            top: index == 0 ? 12 : 6,
+                            leading: 16,
+                            bottom: index == babies.count - 1 ? 10 : 6,
+                            trailing: 16
+                        )
+                    )
+                }
 
-                predictionCard
-                    .slumberListRow(insets: EdgeInsets(top: 10, leading: 16, bottom: 10, trailing: 16))
+                if !isMultiBaby, let baby = primaryBaby {
+                    singleBabyPredictionCard(for: baby)
+                        .slumberListRow(insets: EdgeInsets(top: 10, leading: 16, bottom: 10, trailing: 16))
+                }
 
                 todaySummaryCard
                     .slumberListRow(insets: EdgeInsets(top: 10, leading: 16, bottom: 10, trailing: 16))
@@ -62,19 +101,12 @@ struct ContentView: View {
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button {
+                        profileSheetBabyID = primaryBaby?.id
                         showBabyProfile = true
                     } label: {
-                        HStack(spacing: 5) {
-                            Image(systemName: "figure.child")
-                                .font(.body.weight(.semibold))
-                            if let babyBirthDate {
-                                Text(BabyProfileStore.ageDisplayString(from: babyBirthDate))
-                                    .font(.caption.weight(.semibold))
-                            }
-                        }
-                        .foregroundStyle(SlumberTheme.amber)
+                        toolbarProfileLabel
                     }
-                    .accessibilityLabel("Baby Profile")
+                    .accessibilityLabel(isMultiBaby ? "Manage Babies" : "Baby Profile")
                 }
 
                 ToolbarItem(placement: .topBarTrailing) {
@@ -93,7 +125,7 @@ struct ContentView: View {
                     .preferredColorScheme(.dark)
             }
             .sheet(isPresented: $showBabyProfile) {
-                BabyProfileSheet()
+                BabyProfileSheet(initialBabyID: profileSheetBabyID)
                     .preferredColorScheme(.dark)
             }
             .alert("Unable to Update Sleep", isPresented: Binding(
@@ -103,6 +135,9 @@ struct ContentView: View {
                 Button("OK", role: .cancel) { errorMessage = nil }
             } message: {
                 Text(errorMessage ?? "")
+            }
+            .task {
+                _ = try? TrackingManager.shared.fetchBabies()
             }
             .onChange(of: scenePhase) { _, newPhase in
                 if newPhase == .active {
@@ -115,216 +150,78 @@ struct ContentView: View {
         .preferredColorScheme(.dark)
     }
 
-    // MARK: - Hero Status Card
+    // MARK: - Toolbar Profile Pill
 
-    private var heroStatusCard: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            HStack(spacing: 10) {
-                Image(systemName: heroStatusIcon)
-                    .font(.title3.weight(.semibold))
-                    .foregroundStyle(SlumberTheme.amber)
+    @ViewBuilder
+    private var toolbarProfileLabel: some View {
+        if isMultiBaby {
+            HStack(spacing: 5) {
+                Image(systemName: "figure.2")
+                    .font(.body.weight(.semibold))
+                Text("\(babies.count) Babies")
+                    .font(.caption.weight(.semibold))
+            }
+            .foregroundStyle(SlumberTheme.amber)
+        } else if let baby = primaryBaby {
+            HStack(spacing: 5) {
+                Image(systemName: "figure.child")
+                    .font(.body.weight(.semibold))
 
-                Text(heroStatusTitle)
-                    .font(.headline.weight(.semibold))
-                    .foregroundStyle(SlumberTheme.amber)
-
-                Spacer()
-
-                if let activeSleep {
-                    Text("Started \(activeSleep.startTime.formatted(date: .omitted, time: .shortened))")
-                        .font(.subheadline)
-                        .foregroundStyle(SlumberTheme.textSecondary)
+                let labelParts = singleBabyToolbarParts(for: baby)
+                if !labelParts.isEmpty {
+                    Text(labelParts.joined(separator: " · "))
+                        .font(.caption.weight(.semibold))
+                        .lineLimit(1)
                 }
             }
-
-            if let activeSleep {
-                if activeSleep.isPaused {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(SleepFormatting.formatLiveTimer(duration: activeSleep.duration()))
-                            .font(.system(size: 54, weight: .bold, design: .rounded))
-                            .monospacedDigit()
-                            .foregroundStyle(SlumberTheme.amber.opacity(0.65))
-                            .minimumScaleFactor(0.7)
-                            .lineLimit(1)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-
-                        if let pausedAt = activeSleep.pausedAt {
-                            Text("Paused at \(pausedAt.formatted(date: .omitted, time: .shortened))")
-                                .font(.subheadline)
-                                .foregroundStyle(SlumberTheme.textSecondary)
-                        }
-                    }
-                } else {
-                    TimelineView(.periodic(from: .now, by: 1)) { context in
-                        Text(SleepFormatting.formatLiveTimer(duration: activeSleep.duration(at: context.date)))
-                            .font(.system(size: 54, weight: .bold, design: .rounded))
-                            .monospacedDigit()
-                            .foregroundStyle(SlumberTheme.amber)
-                            .minimumScaleFactor(0.7)
-                            .lineLimit(1)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                }
-            } else {
-                TimelineView(.periodic(from: .now, by: 60)) { context in
-                    VStack(alignment: .leading, spacing: 6) {
-                        if let lastEnd = lastCompletedSleep?.endTime {
-                            Text("Awake for \(SleepFormatting.formatDuration(context.date.timeIntervalSince(lastEnd)))")
-                                .font(.system(size: 30, weight: .bold, design: .rounded))
-                                .foregroundStyle(SlumberTheme.textPrimary)
-
-                            Text("Last woke at \(lastEnd.formatted(date: .omitted, time: .shortened))")
-                                .font(.subheadline)
-                                .foregroundStyle(SlumberTheme.textSecondary)
-                        } else {
-                            Text("Ready to track")
-                                .font(.system(size: 30, weight: .bold, design: .rounded))
-                                .foregroundStyle(SlumberTheme.textPrimary)
-
-                            Text("Tap below when baby falls asleep")
-                                .font(.subheadline)
-                                .foregroundStyle(SlumberTheme.textSecondary)
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                }
-            }
-
-            if let activeSleep {
-                HStack(spacing: 12) {
-                    Button {
-                        Task {
-                            await togglePause()
-                        }
-                    } label: {
-                        HStack(spacing: 8) {
-                            Image(systemName: activeSleep.isPaused ? "play.fill" : "pause.fill")
-                                .font(.title3.weight(.semibold))
-                            Text(activeSleep.isPaused ? "Resume" : "Pause")
-                                .font(.title3.weight(.bold))
-                        }
-                        .foregroundStyle(activeSleep.isPaused ? SlumberTheme.background : SlumberTheme.amber)
-                        .frame(maxWidth: .infinity)
-                        .frame(minHeight: 64)
-                        .background(
-                            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                                .fill(activeSleep.isPaused ? SlumberTheme.amber : SlumberTheme.elevatedControl)
-                        )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                                .strokeBorder(
-                                    activeSleep.isPaused ? Color.clear : SlumberTheme.amberBorder,
-                                    lineWidth: 1.5
-                                )
-                        )
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(isToggling)
-                    .opacity(isToggling ? 0.65 : 1)
-                    .sensoryFeedback(.impact(weight: .light), trigger: activeSleep.isPaused)
-
-                    Button {
-                        Task {
-                            await toggleSleep()
-                        }
-                    } label: {
-                        HStack(spacing: 8) {
-                            Image(systemName: "sunrise.fill")
-                                .font(.title3.weight(.semibold))
-                            Text("Wake Up")
-                                .font(.title3.weight(.bold))
-                        }
-                        .foregroundStyle(SlumberTheme.amber)
-                        .frame(maxWidth: .infinity)
-                        .frame(minHeight: 64)
-                        .background(
-                            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                                .fill(SlumberTheme.amberTint)
-                        )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                                .strokeBorder(SlumberTheme.amberBorder, lineWidth: 1.5)
-                        )
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(isToggling)
-                    .opacity(isToggling ? 0.65 : 1)
-                    .sensoryFeedback(.impact(weight: .medium), trigger: activeSleep.id)
-                }
-            } else {
-                Button {
-                    Task {
-                        await toggleSleep()
-                    }
-                } label: {
-                    HStack(spacing: 10) {
-                        Image(systemName: "moon.fill")
-                            .font(.title3.weight(.semibold))
-                        Text("Start Sleep")
-                            .font(.title3.weight(.bold))
-                    }
-                    .foregroundStyle(SlumberTheme.background)
-                    .frame(maxWidth: .infinity)
-                    .frame(minHeight: 64)
-                    .background(
-                        RoundedRectangle(cornerRadius: 18, style: .continuous)
-                            .fill(SlumberTheme.amber)
-                    )
-                }
-                .buttonStyle(.plain)
-                .disabled(isToggling)
-                .opacity(isToggling ? 0.65 : 1)
-                .sensoryFeedback(.impact(weight: .medium), trigger: activeSleep?.id)
-            }
+            .foregroundStyle(baby.accentColor.color)
+        } else {
+            Image(systemName: "figure.child")
+                .font(.body.weight(.semibold))
+                .foregroundStyle(SlumberTheme.amber)
         }
-        .padding(20)
-        .background(
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .fill(SlumberTheme.cardBackground)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .strokeBorder(
-                    activeSleep != nil ? SlumberTheme.amberBorder : SlumberTheme.cardBorder,
-                    lineWidth: 1
-                )
-        )
     }
 
-    private var heroStatusIcon: String {
-        guard let activeSleep else { return "sun.horizon.fill" }
-        return activeSleep.isPaused ? "pause.circle.fill" : "moon.zzz.fill"
+    private func singleBabyToolbarParts(for baby: Baby) -> [String] {
+        var parts: [String] = []
+        if baby.hasName {
+            parts.append(baby.trimmedName)
+        }
+        if let birthDate = baby.birthDate {
+            parts.append(BabyProfileStore.ageDisplayString(from: birthDate))
+        }
+        return parts
     }
 
-    private var heroStatusTitle: String {
-        guard let activeSleep else { return "Awake" }
-        return activeSleep.isPaused ? "Paused" : "Sleeping"
-    }
+    // MARK: - Single Baby Prediction Card
 
-    // MARK: - Sleep Prediction Card
-
-    private var predictionCard: some View {
-        TimelineView(.periodic(from: .now, by: 60)) { context in
+    private func singleBabyPredictionCard(for baby: Baby) -> some View {
+        let accent = baby.accentColor
+        return TimelineView(.periodic(from: .now, by: 60)) { context in
             if let prediction = SleepPredictionEngine.predict(
-                from: sleepEvents,
-                birthDate: babyBirthDate,
+                from: sleepEvents(for: baby),
+                birthDate: baby.birthDate,
                 referenceDate: context.date
             ) {
-                populatedPredictionCard(prediction, referenceDate: context.date)
+                populatedPredictionCard(prediction, accent: accent, referenceDate: context.date)
             } else {
-                emptyPredictionCard
+                emptyPredictionCard(for: baby)
             }
         }
     }
 
-    private func populatedPredictionCard(_ prediction: SleepPrediction, referenceDate: Date) -> some View {
+    private func populatedPredictionCard(
+        _ prediction: SleepPrediction,
+        accent: BabyColor,
+        referenceDate: Date
+    ) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 8) {
                 Image(systemName: "sparkles")
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(SlumberTheme.amber)
+                    .foregroundStyle(accent.color)
 
-                Text(predictionTitle(for: prediction))
+                Text(SleepPredictionCopy.title(for: prediction))
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(SlumberTheme.textSecondary)
 
@@ -332,12 +229,12 @@ struct ContentView: View {
 
                 Text(prediction.source.badgeLabel)
                     .font(.caption2.weight(.semibold))
-                    .foregroundStyle(SlumberTheme.amber)
+                    .foregroundStyle(accent.color)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 4)
                     .background(
                         Capsule(style: .continuous)
-                            .fill(SlumberTheme.amberTint)
+                            .fill(accent.tint)
                     )
             }
 
@@ -349,14 +246,14 @@ struct ContentView: View {
                         .monospacedDigit()
                         .foregroundStyle(SlumberTheme.textPrimary)
 
-                    Text(relativeCountdownLabel(to: targetTime, windowStart: windowStart, windowEnd: windowEnd, at: referenceDate))
+                    Text(SleepPredictionCopy.relativeCountdown(to: targetTime, windowStart: windowStart, windowEnd: windowEnd, at: referenceDate))
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(SlumberTheme.amber)
+                        .foregroundStyle(accent.color)
 
                     Spacer()
                 }
 
-                Text("\(windowRangeLabel(start: windowStart, end: windowEnd)) · \(isBedtime ? "Night" : "Est. \(SleepFormatting.formatDuration(expectedDuration))") · Wake window ~\(SleepFormatting.formatDuration(prediction.typicalWakeWindow))")
+                Text("\(SleepPredictionCopy.windowRange(start: windowStart, end: windowEnd)) · \(isBedtime ? "Night" : "Est. \(SleepFormatting.formatDuration(expectedDuration))") · Wake window ~\(SleepFormatting.formatDuration(prediction.typicalWakeWindow))")
                     .font(.caption)
                     .foregroundStyle(SlumberTheme.textSecondary)
 
@@ -367,14 +264,14 @@ struct ContentView: View {
                         .monospacedDigit()
                         .foregroundStyle(SlumberTheme.textPrimary)
 
-                    Text(relativeCountdownLabel(to: targetTime, windowStart: windowStart, windowEnd: windowEnd, at: referenceDate))
+                    Text(SleepPredictionCopy.relativeCountdown(to: targetTime, windowStart: windowStart, windowEnd: windowEnd, at: referenceDate))
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(SlumberTheme.amber)
+                        .foregroundStyle(accent.color)
 
                     Spacer()
                 }
 
-                Text("\(windowRangeLabel(start: windowStart, end: windowEnd)) · Typical \(isNightSleep ? "night" : "nap ~\(SleepFormatting.formatDuration(prediction.typicalNapDuration))")")
+                Text("\(SleepPredictionCopy.windowRange(start: windowStart, end: windowEnd)) · Typical \(isNightSleep ? "night" : "nap ~\(SleepFormatting.formatDuration(prediction.typicalNapDuration))")")
                     .font(.caption)
                     .foregroundStyle(SlumberTheme.textSecondary)
             }
@@ -390,18 +287,19 @@ struct ContentView: View {
         )
     }
 
-    private var emptyPredictionCard: some View {
-        HStack(spacing: 12) {
+    private func emptyPredictionCard(for baby: Baby) -> some View {
+        let accent = baby.accentColor
+        return HStack(spacing: 12) {
             Image(systemName: "sparkles")
                 .font(.title3.weight(.semibold))
-                .foregroundStyle(SlumberTheme.amber)
+                .foregroundStyle(accent.color)
 
             VStack(alignment: .leading, spacing: 3) {
                 Text("Predict Next Sleep")
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(SlumberTheme.textPrimary)
 
-                Text("Add baby's birth date or log 3 sleeps to unlock predictions.")
+                Text("Add birth date or log 3 sleeps to unlock predictions.")
                     .font(.caption)
                     .foregroundStyle(SlumberTheme.textSecondary)
             }
@@ -409,6 +307,7 @@ struct ContentView: View {
             Spacer(minLength: 8)
 
             Button("Set Age") {
+                profileSheetBabyID = baby.id
                 showBabyProfile = true
             }
             .font(.caption.weight(.semibold))
@@ -417,7 +316,7 @@ struct ContentView: View {
             .padding(.vertical, 7)
             .background(
                 Capsule(style: .continuous)
-                    .fill(SlumberTheme.amber)
+                    .fill(accent.color)
             )
             .buttonStyle(.plain)
         }
@@ -432,54 +331,67 @@ struct ContentView: View {
         )
     }
 
-    private func predictionTitle(for prediction: SleepPrediction) -> String {
-        switch prediction.state {
-        case let .nextSleep(_, _, _, _, isBedtime):
-            return isBedtime ? "Estimated Bedtime" : "Next Nap"
-        case .expectedWake:
-            return "Expected Wake"
-        }
-    }
-
-    private func windowRangeLabel(start: Date, end: Date) -> String {
-        "\(start.formatted(date: .omitted, time: .shortened))–\(end.formatted(date: .omitted, time: .shortened))"
-    }
-
-    private func relativeCountdownLabel(to target: Date, windowStart: Date, windowEnd: Date, at now: Date) -> String {
-        if now >= windowStart && now <= windowEnd {
-            return "Sweet spot"
-        }
-        let delta = target.timeIntervalSince(now)
-        if delta > 0 {
-            return "in \(SleepFormatting.formatDuration(delta))"
-        } else {
-            return "\(SleepFormatting.formatDuration(-delta)) past"
-        }
-    }
-
     // MARK: - Today's Summary
 
     private var todaySummaryCard: some View {
         TimelineView(.periodic(from: .now, by: 60)) { context in
-            let summary = todaySummary(at: context.date)
-
             VStack(alignment: .leading, spacing: 14) {
                 Text("Today's Summary")
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(SlumberTheme.textSecondary)
 
-                HStack(spacing: 12) {
-                    summaryStatTile(
-                        title: "Total Sleep",
-                        value: SleepFormatting.formatDuration(summary.totalDuration),
-                        icon: "bed.double.fill"
-                    )
+                if isMultiBaby {
+                    VStack(spacing: 10) {
+                        ForEach(Array(babies.enumerated()), id: \.element.id) { index, baby in
+                            let summary = todaySummary(for: sleepEvents(for: baby), at: context.date)
+                            HStack(spacing: 10) {
+                                Circle()
+                                    .fill(baby.accentColor.color)
+                                    .frame(width: 9, height: 9)
 
-                    summaryStatTile(
-                        title: "Sessions",
-                        value: "\(summary.sessionCount)",
-                        icon: "moon.stars.fill"
-                    )
+                                Text(baby.displayName(fallbackIndex: index))
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(SlumberTheme.textPrimary)
+                                    .lineLimit(1)
+
+                                Spacer()
+
+                                Text(SleepFormatting.formatDuration(summary.totalDuration))
+                                    .font(.subheadline.weight(.bold))
+                                    .monospacedDigit()
+                                    .foregroundStyle(SlumberTheme.textPrimary)
+
+                                Text("· \(summary.sessionCount) \(summary.sessionCount == 1 ? "session" : "sessions")")
+                                    .font(.caption)
+                                    .foregroundStyle(SlumberTheme.textSecondary)
+                            }
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 12)
+                            .background(
+                                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                    .fill(SlumberTheme.elevatedControl)
+                            )
+                        }
+                    }
+                } else {
+                    let summary = todaySummary(for: sleepEvents, at: context.date)
+                    let accent = primaryBaby?.accentColor.color ?? SlumberTheme.amber
+
+                    HStack(spacing: 12) {
+                        summaryStatTile(
+                            title: "Total Sleep",
+                            value: SleepFormatting.formatDuration(summary.totalDuration),
+                            icon: "bed.double.fill",
+                            accent: accent
+                        )
+
+                        summaryStatTile(
+                            title: "Sessions",
+                            value: "\(summary.sessionCount)",
+                            icon: "moon.stars.fill",
+                            accent: accent
+                        )
+                    }
                 }
             }
             .padding(18)
@@ -494,12 +406,12 @@ struct ContentView: View {
         }
     }
 
-    private func summaryStatTile(title: String, value: String, icon: String) -> some View {
+    private func summaryStatTile(title: String, value: String, icon: String, accent: Color) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
                 Image(systemName: icon)
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(SlumberTheme.amber)
+                    .foregroundStyle(accent)
                 Text(title)
                     .font(.caption.weight(.medium))
                     .foregroundStyle(SlumberTheme.textSecondary)
@@ -557,10 +469,15 @@ struct ContentView: View {
         } else {
             ForEach(sleepEvents) { event in
                 let isLast = event.id == sleepEvents.last?.id
+                let babyIndex = babies.firstIndex(where: { $0.id == event.baby?.id })
                 Button {
                     selectedEvent = event
                 } label: {
-                    SleepHistoryRow(event: event)
+                    SleepHistoryRow(
+                        event: event,
+                        babyIndex: babyIndex,
+                        showBabyTag: isMultiBaby
+                    )
                 }
                 .buttonStyle(.plain)
                 .slumberListRow(
@@ -582,13 +499,13 @@ struct ContentView: View {
 
     // MARK: - Actions & Calculations
 
-    private func toggleSleep() async {
-        guard !isToggling else { return }
-        isToggling = true
-        defer { isToggling = false }
+    private func toggleSleep(for baby: Baby) async {
+        guard !togglingBabyIDs.contains(baby.id) else { return }
+        togglingBabyIDs.insert(baby.id)
+        defer { togglingBabyIDs.remove(baby.id) }
 
         do {
-            try await TrackingManager.shared.toggleEvent(type: .sleep)
+            try await TrackingManager.shared.toggleEvent(type: .sleep, for: baby.id)
             WidgetCenter.shared.reloadAllTimelines()
             ControlCenter.shared.reloadAllControls()
             lastRefreshDate = Date()
@@ -597,13 +514,13 @@ struct ContentView: View {
         }
     }
 
-    private func togglePause() async {
-        guard !isToggling else { return }
-        isToggling = true
-        defer { isToggling = false }
+    private func togglePause(for baby: Baby) async {
+        guard !togglingBabyIDs.contains(baby.id) else { return }
+        togglingBabyIDs.insert(baby.id)
+        defer { togglingBabyIDs.remove(baby.id) }
 
         do {
-            try await TrackingManager.shared.togglePause(type: .sleep)
+            try await TrackingManager.shared.togglePause(type: .sleep, for: baby.id)
             WidgetCenter.shared.reloadAllTimelines()
             ControlCenter.shared.reloadAllControls()
             lastRefreshDate = Date()
@@ -624,18 +541,21 @@ struct ContentView: View {
     }
 
     private func refreshExternalChanges() async {
-        // Trigger a fresh fetch from TrackingManager so widget/Live Activity updates are reflected.
+        _ = try? TrackingManager.shared.fetchBabies()
         _ = try? await TrackingManager.shared.fetchActiveEvent(type: .sleep)
         _ = try? await TrackingManager.shared.fetchRecentEvents(limit: 50)
         lastRefreshDate = Date()
     }
 
-    private func todaySummary(at referenceDate: Date) -> (totalDuration: TimeInterval, sessionCount: Int) {
+    private func todaySummary(
+        for events: [TrackingEvent],
+        at referenceDate: Date
+    ) -> (totalDuration: TimeInterval, sessionCount: Int) {
         let startOfToday = Calendar.current.startOfDay(for: referenceDate)
         var totalDuration: TimeInterval = 0
         var sessionCount = 0
 
-        for event in sleepEvents {
+        for event in events {
             let effectiveEnd = event.endTime ?? event.pausedAt ?? referenceDate
             let clampedStart = max(event.startTime, startOfToday)
             let clampedEnd = min(effectiveEnd, referenceDate)
@@ -654,20 +574,368 @@ struct ContentView: View {
     }
 }
 
+// MARK: - Baby Hero Card
+
+private struct BabyHeroCard: View {
+    let baby: Baby
+    let fallbackIndex: Int
+    let isMultiBaby: Bool
+    let events: [TrackingEvent]
+    let isToggling: Bool
+    let onToggleSleep: () -> Void
+    let onTogglePause: () -> Void
+    let onOpenProfile: () -> Void
+
+    private var accent: BabyColor {
+        baby.accentColor
+    }
+
+    private var activeSleep: TrackingEvent? {
+        events.first { $0.isActive }
+    }
+
+    private var lastCompletedSleep: TrackingEvent? {
+        events.first { !$0.isActive }
+    }
+
+    private var statusIcon: String {
+        guard let activeSleep else { return "sun.horizon.fill" }
+        return activeSleep.isPaused ? "pause.circle.fill" : "moon.zzz.fill"
+    }
+
+    private var statusLabel: String {
+        guard let activeSleep else { return "Awake" }
+        return activeSleep.isPaused ? "Paused" : "Sleeping"
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: isMultiBaby ? 14 : 20) {
+            cardHeader
+
+            statusContent
+
+            if isMultiBaby {
+                inlinePredictionStrip
+            }
+
+            actionButtons
+        }
+        .padding(isMultiBaby ? 16 : 20)
+        .background(
+            RoundedRectangle(cornerRadius: isMultiBaby ? 22 : 24, style: .continuous)
+                .fill(SlumberTheme.cardBackground)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: isMultiBaby ? 22 : 24, style: .continuous)
+                .strokeBorder(
+                    activeSleep != nil ? accent.border : SlumberTheme.cardBorder,
+                    lineWidth: 1
+                )
+        )
+    }
+
+    private var cardHeader: some View {
+        HStack(spacing: 8) {
+            if isMultiBaby {
+                Button(action: onOpenProfile) {
+                    HStack(spacing: 7) {
+                        Circle()
+                            .fill(accent.color)
+                            .frame(width: 10, height: 10)
+
+                        Text(baby.displayName(fallbackIndex: fallbackIndex))
+                            .font(.headline.weight(.bold))
+                            .foregroundStyle(SlumberTheme.textPrimary)
+                            .lineLimit(1)
+
+                        if let birthDate = baby.birthDate {
+                            Text(BabyProfileStore.ageDisplayString(from: birthDate))
+                                .font(.caption.weight(.medium))
+                                .foregroundStyle(SlumberTheme.textSecondary)
+                        }
+                    }
+                }
+                .buttonStyle(.plain)
+
+                Spacer(minLength: 8)
+
+                HStack(spacing: 5) {
+                    Image(systemName: statusIcon)
+                        .font(.caption.weight(.semibold))
+                    Text(statusLabel)
+                        .font(.caption.weight(.semibold))
+                }
+                .foregroundStyle(accent.color)
+                .padding(.horizontal, 9)
+                .padding(.vertical, 4)
+                .background(
+                    Capsule(style: .continuous)
+                        .fill(accent.tint)
+                )
+            } else {
+                Image(systemName: statusIcon)
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(accent.color)
+
+                Text(baby.hasName ? "\(baby.trimmedName) · \(statusLabel)" : statusLabel)
+                    .font(.headline.weight(.semibold))
+                    .foregroundStyle(accent.color)
+                    .lineLimit(1)
+
+                Spacer()
+
+                if let activeSleep {
+                    Text("Started \(activeSleep.startTime.formatted(date: .omitted, time: .shortened))")
+                        .font(.subheadline)
+                        .foregroundStyle(SlumberTheme.textSecondary)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var statusContent: some View {
+        let timerFontSize: CGFloat = isMultiBaby ? 40 : 54
+        let awakeFontSize: CGFloat = isMultiBaby ? 24 : 30
+
+        if let activeSleep {
+            if activeSleep.isPaused {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(SleepFormatting.formatLiveTimer(duration: activeSleep.duration()))
+                        .font(.system(size: timerFontSize, weight: .bold, design: .rounded))
+                        .monospacedDigit()
+                        .foregroundStyle(accent.color.opacity(0.65))
+                        .minimumScaleFactor(0.7)
+                        .lineLimit(1)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+
+                    if let pausedAt = activeSleep.pausedAt {
+                        Text("Paused at \(pausedAt.formatted(date: .omitted, time: .shortened))")
+                            .font(.caption)
+                            .foregroundStyle(SlumberTheme.textSecondary)
+                    }
+                }
+            } else {
+                TimelineView(.periodic(from: .now, by: 1)) { context in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(SleepFormatting.formatLiveTimer(duration: activeSleep.duration(at: context.date)))
+                            .font(.system(size: timerFontSize, weight: .bold, design: .rounded))
+                            .monospacedDigit()
+                            .foregroundStyle(accent.color)
+                            .minimumScaleFactor(0.7)
+                            .lineLimit(1)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+
+                        if isMultiBaby {
+                            Text("Started \(activeSleep.startTime.formatted(date: .omitted, time: .shortened))")
+                                .font(.caption)
+                                .foregroundStyle(SlumberTheme.textSecondary)
+                        }
+                    }
+                }
+            }
+        } else {
+            TimelineView(.periodic(from: .now, by: 60)) { context in
+                VStack(alignment: .leading, spacing: 4) {
+                    if let lastEnd = lastCompletedSleep?.endTime {
+                        Text("Awake for \(SleepFormatting.formatDuration(context.date.timeIntervalSince(lastEnd)))")
+                            .font(.system(size: awakeFontSize, weight: .bold, design: .rounded))
+                            .foregroundStyle(SlumberTheme.textPrimary)
+
+                        Text("Last woke at \(lastEnd.formatted(date: .omitted, time: .shortened))")
+                            .font(isMultiBaby ? .caption : .subheadline)
+                            .foregroundStyle(SlumberTheme.textSecondary)
+                    } else {
+                        Text("Ready to track")
+                            .font(.system(size: awakeFontSize, weight: .bold, design: .rounded))
+                            .foregroundStyle(SlumberTheme.textPrimary)
+
+                        Text("Tap below when \(baby.hasName ? baby.trimmedName : "baby") falls asleep")
+                            .font(isMultiBaby ? .caption : .subheadline)
+                            .foregroundStyle(SlumberTheme.textSecondary)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+    }
+
+    private var inlinePredictionStrip: some View {
+        TimelineView(.periodic(from: .now, by: 60)) { context in
+            if let prediction = SleepPredictionEngine.predict(
+                from: events,
+                birthDate: baby.birthDate,
+                referenceDate: context.date
+            ) {
+                HStack(spacing: 6) {
+                    Image(systemName: "sparkles")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(accent.color)
+
+                    Text(SleepPredictionCopy.inlineSummary(for: prediction, at: context.date))
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(SlumberTheme.textSecondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 7)
+                .background(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(SlumberTheme.elevatedControl)
+                )
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var actionButtons: some View {
+        let buttonHeight: CGFloat = isMultiBaby ? 52 : 64
+        let cornerRadius: CGFloat = isMultiBaby ? 15 : 18
+        let buttonFont: Font = isMultiBaby ? .headline.weight(.bold) : .title3.weight(.bold)
+
+        if let activeSleep {
+            HStack(spacing: 10) {
+                Button(action: onTogglePause) {
+                    HStack(spacing: 7) {
+                        Image(systemName: activeSleep.isPaused ? "play.fill" : "pause.fill")
+                            .font(isMultiBaby ? .subheadline.weight(.semibold) : .title3.weight(.semibold))
+                        Text(activeSleep.isPaused ? "Resume" : "Pause")
+                            .font(buttonFont)
+                    }
+                    .foregroundStyle(activeSleep.isPaused ? SlumberTheme.background : accent.color)
+                    .frame(maxWidth: .infinity)
+                    .frame(minHeight: buttonHeight)
+                    .background(
+                        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                            .fill(activeSleep.isPaused ? accent.color : SlumberTheme.elevatedControl)
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                            .strokeBorder(
+                                activeSleep.isPaused ? Color.clear : accent.border,
+                                lineWidth: 1.5
+                            )
+                    )
+                }
+                .buttonStyle(.plain)
+                .disabled(isToggling)
+                .opacity(isToggling ? 0.65 : 1)
+                .sensoryFeedback(.impact(weight: .light), trigger: activeSleep.isPaused)
+
+                Button(action: onToggleSleep) {
+                    HStack(spacing: 7) {
+                        Image(systemName: "sunrise.fill")
+                            .font(isMultiBaby ? .subheadline.weight(.semibold) : .title3.weight(.semibold))
+                        Text("Wake Up")
+                            .font(buttonFont)
+                    }
+                    .foregroundStyle(accent.color)
+                    .frame(maxWidth: .infinity)
+                    .frame(minHeight: buttonHeight)
+                    .background(
+                        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                            .fill(accent.tint)
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                            .strokeBorder(accent.border, lineWidth: 1.5)
+                    )
+                }
+                .buttonStyle(.plain)
+                .disabled(isToggling)
+                .opacity(isToggling ? 0.65 : 1)
+                .sensoryFeedback(.impact(weight: .medium), trigger: activeSleep.id)
+            }
+        } else {
+            Button(action: onToggleSleep) {
+                HStack(spacing: 8) {
+                    Image(systemName: "moon.fill")
+                        .font(isMultiBaby ? .subheadline.weight(.semibold) : .title3.weight(.semibold))
+                    Text("Start Sleep")
+                        .font(buttonFont)
+                }
+                .foregroundStyle(SlumberTheme.background)
+                .frame(maxWidth: .infinity)
+                .frame(minHeight: buttonHeight)
+                .background(
+                    RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                        .fill(accent.color)
+                )
+            }
+            .buttonStyle(.plain)
+            .disabled(isToggling)
+            .opacity(isToggling ? 0.65 : 1)
+            .sensoryFeedback(.impact(weight: .medium), trigger: activeSleep?.id)
+        }
+    }
+}
+
+// MARK: - Prediction Copy Helpers
+
+private enum SleepPredictionCopy {
+    static func title(for prediction: SleepPrediction) -> String {
+        switch prediction.state {
+        case let .nextSleep(_, _, _, _, isBedtime):
+            return isBedtime ? "Estimated Bedtime" : "Next Nap"
+        case .expectedWake:
+            return "Expected Wake"
+        }
+    }
+
+    static func windowRange(start: Date, end: Date) -> String {
+        "\(start.formatted(date: .omitted, time: .shortened))–\(end.formatted(date: .omitted, time: .shortened))"
+    }
+
+    static func relativeCountdown(to target: Date, windowStart: Date, windowEnd: Date, at now: Date) -> String {
+        if now >= windowStart && now <= windowEnd {
+            return "Sweet spot"
+        }
+        let delta = target.timeIntervalSince(now)
+        if delta > 0 {
+            return "in \(SleepFormatting.formatDuration(delta))"
+        } else {
+            return "\(SleepFormatting.formatDuration(-delta)) past"
+        }
+    }
+
+    static func inlineSummary(for prediction: SleepPrediction, at now: Date) -> String {
+        let label = title(for: prediction)
+        switch prediction.state {
+        case let .nextSleep(windowStart, windowEnd, targetTime, _, _):
+            let time = targetTime.formatted(date: .omitted, time: .shortened)
+            let countdown = relativeCountdown(to: targetTime, windowStart: windowStart, windowEnd: windowEnd, at: now)
+            return "\(label) ~\(time) · \(countdown)"
+        case let .expectedWake(windowStart, windowEnd, targetTime, _):
+            let time = targetTime.formatted(date: .omitted, time: .shortened)
+            let countdown = relativeCountdown(to: targetTime, windowStart: windowStart, windowEnd: windowEnd, at: now)
+            return "\(label) ~\(time) · \(countdown)"
+        }
+    }
+}
+
 // MARK: - History Row
 
 private struct SleepHistoryRow: View {
     let event: TrackingEvent
+    let babyIndex: Int?
+    let showBabyTag: Bool
+
+    private var accent: BabyColor {
+        event.baby?.accentColor ?? .amber
+    }
 
     var body: some View {
         HStack(spacing: 14) {
             ZStack {
                 Circle()
-                    .fill(SlumberTheme.amberTint)
+                    .fill(accent.tint)
                     .frame(width: 42, height: 42)
                 Image(systemName: event.isPaused ? "pause.circle.fill" : (event.isActive ? "moon.zzz.fill" : "moon.fill"))
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(SlumberTheme.amber)
+                    .foregroundStyle(accent.color)
             }
 
             VStack(alignment: .leading, spacing: 4) {
@@ -679,19 +947,36 @@ private struct SleepHistoryRow: View {
                     if event.isActive {
                         Text(event.isPaused ? "PAUSED" : "LIVE")
                             .font(.caption2.weight(.bold))
-                            .foregroundStyle(SlumberTheme.amber)
+                            .foregroundStyle(accent.color)
                             .padding(.horizontal, 6)
                             .padding(.vertical, 2)
                             .background(
                                 Capsule()
-                                    .fill(SlumberTheme.amberTint)
+                                    .fill(accent.tint)
                             )
                     }
                 }
 
-                Text(SleepFormatting.relativeDayLabel(for: event.startTime))
-                    .font(.caption)
-                    .foregroundStyle(SlumberTheme.textSecondary)
+                HStack(spacing: 6) {
+                    if showBabyTag, let baby = event.baby {
+                        HStack(spacing: 4) {
+                            Circle()
+                                .fill(accent.color)
+                                .frame(width: 6, height: 6)
+                            Text(baby.displayName(fallbackIndex: babyIndex))
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(accent.color)
+                        }
+
+                        Text("·")
+                            .font(.caption)
+                            .foregroundStyle(SlumberTheme.textSecondary)
+                    }
+
+                    Text(SleepFormatting.relativeDayLabel(for: event.startTime))
+                        .font(.caption)
+                        .foregroundStyle(SlumberTheme.textSecondary)
+                }
             }
 
             Spacer()
@@ -700,7 +985,7 @@ private struct SleepHistoryRow: View {
                 Text(durationText)
                     .font(.subheadline.weight(.semibold))
                     .monospacedDigit()
-                    .foregroundStyle(event.isActive ? SlumberTheme.amber : SlumberTheme.textPrimary)
+                    .foregroundStyle(event.isActive ? accent.color : SlumberTheme.textPrimary)
 
                 Image(systemName: "chevron.right")
                     .font(.caption.weight(.semibold))
@@ -716,7 +1001,7 @@ private struct SleepHistoryRow: View {
         .overlay(
             RoundedRectangle(cornerRadius: 18, style: .continuous)
                 .strokeBorder(
-                    event.isActive ? SlumberTheme.amberBorder : SlumberTheme.cardBorder,
+                    event.isActive ? accent.border : SlumberTheme.cardBorder,
                     lineWidth: 1
                 )
         )

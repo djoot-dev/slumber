@@ -1,26 +1,44 @@
+import SwiftData
 import SwiftUI
 import WidgetKit
 
-/// Sheet for setting or updating the baby's birth date to enable age-aware sleep predictions.
+/// Sheet for editing baby profiles (name, accent color, birth date) and adding additional babies.
 struct BabyProfileSheet: View {
     @Environment(\.dismiss) private var dismiss
 
-    @AppStorage(BabyProfileStore.birthDateKey, store: BabyProfileStore.userDefaults)
-    private var birthDateTimestamp: Double = 0
+    @Query(sort: [
+        SortDescriptor(\Baby.sortOrder, order: .forward),
+        SortDescriptor(\Baby.createdAt, order: .forward)
+    ])
+    private var babies: [Baby]
 
-    @State private var selectedDate: Date
+    let initialBabyID: UUID?
 
-    init() {
-        let existing = BabyProfileStore.birthDate
-        _selectedDate = State(initialValue: existing ?? Calendar.current.date(byAdding: .month, value: -3, to: .now) ?? .now)
+    @State private var selectedBabyID: UUID?
+    @State private var isAddingNew = false
+
+    @State private var nameInput = ""
+    @State private var selectedColor: BabyColor = .amber
+    @State private var hasBirthDate = false
+    @State private var selectedBirthDate: Date = Calendar.current.date(byAdding: .month, value: -3, to: .now) ?? .now
+
+    @State private var showDeleteConfirmation = false
+    @State private var errorMessage: String?
+
+    init(initialBabyID: UUID? = nil) {
+        self.initialBabyID = initialBabyID
     }
 
-    private var hasSavedBirthDate: Bool {
-        birthDateTimestamp > 0
+    private var selectedBaby: Baby? {
+        guard !isAddingNew else { return nil }
+        if let selectedBabyID, let match = babies.first(where: { $0.id == selectedBabyID }) {
+            return match
+        }
+        return babies.first
     }
 
     private var ageMonths: Double {
-        BabyProfileStore.ageInMonths(from: selectedDate)
+        BabyProfileStore.ageInMonths(from: selectedBirthDate)
     }
 
     private var ageBaseline: SleepPredictionEngine.AgeBaseline {
@@ -31,11 +49,20 @@ struct BabyProfileSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 18) {
-                    ageSummaryBanner
-                    birthDatePickerCard
+                    if babies.count > 1 || isAddingNew {
+                        babySelectorStrip
+                    }
 
-                    if hasSavedBirthDate {
-                        clearBirthDateButton
+                    previewBanner
+                    nameAndColorCard
+                    birthDateCard
+
+                    if !isAddingNew {
+                        addAnotherBabyButton
+                    }
+
+                    if !isAddingNew, babies.count > 1, selectedBaby != nil {
+                        deleteBabyButton
                     }
                 }
                 .padding(.horizontal, 16)
@@ -43,7 +70,7 @@ struct BabyProfileSheet: View {
                 .padding(.bottom, 32)
             }
             .background(SlumberTheme.background.ignoresSafeArea())
-            .navigationTitle("Baby Profile")
+            .navigationTitle(isAddingNew ? "Add Baby" : (babies.count > 1 ? "Babies" : "Baby Profile"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbarColorScheme(.dark, for: .navigationBar)
             .toolbar {
@@ -55,37 +82,147 @@ struct BabyProfileSheet: View {
                 }
 
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
-                        birthDateTimestamp = selectedDate.timeIntervalSince1970
-                        WidgetCenter.shared.reloadAllTimelines()
-                        dismiss()
+                    Button(isAddingNew ? "Add" : "Save") {
+                        saveChanges()
                     }
                     .fontWeight(.semibold)
-                    .foregroundStyle(SlumberTheme.amber)
+                    .foregroundStyle(selectedColor.color)
+                }
+            }
+            .confirmationDialog(
+                "Remove \(selectedBaby?.displayName() ?? "Baby")?",
+                isPresented: $showDeleteConfirmation,
+                titleVisibility: .visible
+            ) {
+                Button("Remove Baby & Sleep History", role: .destructive) {
+                    Task {
+                        await deleteSelectedBaby()
+                    }
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("This permanently removes this baby profile and all of their logged sleep sessions.")
+            }
+            .alert("Unable to Save", isPresented: Binding(
+                get: { errorMessage != nil },
+                set: { if !$0 { errorMessage = nil } }
+            )) {
+                Button("OK", role: .cancel) { errorMessage = nil }
+            } message: {
+                Text(errorMessage ?? "")
+            }
+            .onAppear {
+                _ = try? TrackingManager.shared.fetchBabies()
+                let initial = babies.first(where: { $0.id == initialBabyID }) ?? babies.first
+                if let initial {
+                    selectBaby(initial)
                 }
             }
         }
         .preferredColorScheme(.dark)
     }
 
-    private var ageSummaryBanner: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 8) {
-                Image(systemName: "figure.child")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(SlumberTheme.amber)
+    // MARK: - Baby Selector Strip (2+ babies or adding)
 
-                Text(BabyProfileStore.ageDisplayString(from: selectedDate))
-                    .font(.system(size: 28, weight: .bold, design: .rounded))
-                    .foregroundStyle(SlumberTheme.textPrimary)
+    private var babySelectorStrip: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(Array(babies.enumerated()), id: \.element.id) { index, baby in
+                    let isSelected = !isAddingNew && selectedBaby?.id == baby.id
+                    Button {
+                        selectBaby(baby)
+                    } label: {
+                        HStack(spacing: 6) {
+                            Circle()
+                                .fill(baby.accentColor.color)
+                                .frame(width: 8, height: 8)
+
+                            Text(baby.displayName(fallbackIndex: index))
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(isSelected ? SlumberTheme.background : SlumberTheme.textPrimary)
+                        }
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 8)
+                        .background(
+                            Capsule(style: .continuous)
+                                .fill(isSelected ? baby.accentColor.color : SlumberTheme.cardBackground)
+                        )
+                        .overlay(
+                            Capsule(style: .continuous)
+                                .strokeBorder(isSelected ? Color.clear : SlumberTheme.cardBorder, lineWidth: 1)
+                        )
+                    }
+                    .buttonStyle(.plain)
+                }
+
+                Button {
+                    startAddingNewBaby()
+                } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: "plus")
+                            .font(.caption.weight(.bold))
+                        Text("Add")
+                            .font(.subheadline.weight(.semibold))
+                    }
+                    .foregroundStyle(isAddingNew ? SlumberTheme.background : SlumberTheme.amber)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+                    .background(
+                        Capsule(style: .continuous)
+                            .fill(isAddingNew ? SlumberTheme.amber : SlumberTheme.amberTint)
+                    )
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    // MARK: - Preview Banner
+
+    private var previewBanner: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 10) {
+                ZStack {
+                    Circle()
+                        .fill(selectedColor.tint)
+                        .frame(width: 40, height: 40)
+
+                    Image(systemName: "figure.child")
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(selectedColor.color)
+                }
+
+                VStack(alignment: .leading, spacing: 2) {
+                    let trimmed = nameInput.trimmingCharacters(in: .whitespacesAndNewlines)
+                    Text(trimmed.isEmpty ? (isAddingNew ? "New Baby" : "Baby") : trimmed)
+                        .font(.system(size: 22, weight: .bold, design: .rounded))
+                        .foregroundStyle(SlumberTheme.textPrimary)
+
+                    if hasBirthDate {
+                        Text(BabyProfileStore.ageDisplayString(from: selectedBirthDate))
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(selectedColor.color)
+                    } else {
+                        Text("Age not set")
+                            .font(.subheadline)
+                            .foregroundStyle(SlumberTheme.textSecondary)
+                    }
+                }
 
                 Spacer()
             }
 
-            Text("Typical baseline for this age: \(SleepFormatting.formatDuration(ageBaseline.wakeWindow)) wake windows and ~\(SleepFormatting.formatDuration(ageBaseline.napDuration)) naps. Predictions automatically blend with your logged sleeps.")
-                .font(.caption)
-                .foregroundStyle(SlumberTheme.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
+            if hasBirthDate {
+                Text("Typical baseline for this age: \(SleepFormatting.formatDuration(ageBaseline.wakeWindow)) wake windows and ~\(SleepFormatting.formatDuration(ageBaseline.napDuration)) naps. Predictions blend with logged sleeps.")
+                    .font(.caption)
+                    .foregroundStyle(SlumberTheme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                Text("Name and birth date are optional. Adding a birth date unlocks age-aware sleep predictions right away.")
+                    .font(.caption)
+                    .foregroundStyle(SlumberTheme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
         .padding(18)
         .background(
@@ -94,25 +231,73 @@ struct BabyProfileSheet: View {
         )
         .overlay(
             RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .strokeBorder(SlumberTheme.amberBorder, lineWidth: 1)
+                .strokeBorder(selectedColor.border, lineWidth: 1)
         )
     }
 
-    private var birthDatePickerCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Birth Date")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(SlumberTheme.textSecondary)
+    // MARK: - Name & Color Card
 
-            DatePicker(
-                "Birth Date",
-                selection: $selectedDate,
-                in: ...Date.now,
-                displayedComponents: .date
-            )
-            .datePickerStyle(.graphical)
-            .labelsHidden()
-            .tint(SlumberTheme.amber)
+    private var nameAndColorCard: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Name")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(SlumberTheme.textSecondary)
+
+                TextField("Optional (e.g. Maya)", text: $nameInput)
+                    .textInputAutocapitalization(.words)
+                    .autocorrectionDisabled()
+                    .font(.body.weight(.medium))
+                    .foregroundStyle(SlumberTheme.textPrimary)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 12)
+                    .background(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .fill(SlumberTheme.elevatedControl)
+                    )
+            }
+
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    Text("Color")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(SlumberTheme.textSecondary)
+
+                    Spacer()
+
+                    Text(selectedColor.displayName)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(selectedColor.color)
+                }
+
+                HStack(spacing: 12) {
+                    ForEach(BabyColor.allCases) { option in
+                        let isSelected = selectedColor == option
+                        Button {
+                            selectedColor = option
+                        } label: {
+                            ZStack {
+                                Circle()
+                                    .fill(option.color)
+                                    .frame(width: 34, height: 34)
+
+                                if isSelected {
+                                    Circle()
+                                        .strokeBorder(SlumberTheme.background, lineWidth: 2.5)
+                                        .frame(width: 28, height: 28)
+
+                                    Image(systemName: "checkmark")
+                                        .font(.caption.weight(.bold))
+                                        .foregroundStyle(SlumberTheme.background)
+                                }
+                            }
+                            .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(option.displayName)
+                    }
+                }
+            }
         }
         .padding(18)
         .background(
@@ -125,22 +310,160 @@ struct BabyProfileSheet: View {
         )
     }
 
-    private var clearBirthDateButton: some View {
-        Button(role: .destructive) {
-            birthDateTimestamp = 0
-            WidgetCenter.shared.reloadAllTimelines()
-            dismiss()
-        } label: {
-            Text("Remove Birth Date")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(SlumberTheme.destructive)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 14)
-                .background(
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .fill(SlumberTheme.destructiveTint)
+    // MARK: - Birth Date Card
+
+    private var birthDateCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Toggle(isOn: $hasBirthDate.animation(.snappy)) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Birth Date")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(SlumberTheme.textPrimary)
+                    Text("Used for age-aware nap & bedtime predictions")
+                        .font(.caption)
+                        .foregroundStyle(SlumberTheme.textSecondary)
+                }
+            }
+            .tint(selectedColor.color)
+
+            if hasBirthDate {
+                DatePicker(
+                    "Birth Date",
+                    selection: $selectedBirthDate,
+                    in: ...Date.now,
+                    displayedComponents: .date
                 )
+                .datePickerStyle(.graphical)
+                .labelsHidden()
+                .tint(selectedColor.color)
+            }
+        }
+        .padding(18)
+        .background(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .fill(SlumberTheme.cardBackground)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .strokeBorder(SlumberTheme.cardBorder, lineWidth: 1)
+        )
+    }
+
+    // MARK: - Actions
+
+    private var addAnotherBabyButton: some View {
+        Button {
+            startAddingNewBaby()
+        } label: {
+            HStack(spacing: 8) {
+                Image(systemName: "plus.circle.fill")
+                    .font(.subheadline.weight(.semibold))
+                Text("Add Another Baby")
+                    .font(.subheadline.weight(.semibold))
+            }
+            .foregroundStyle(SlumberTheme.amber)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 14)
+            .background(
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .fill(SlumberTheme.amberTint)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .strokeBorder(SlumberTheme.amberBorder, lineWidth: 1)
+            )
         }
         .buttonStyle(.plain)
     }
+
+    private var deleteBabyButton: some View {
+        Button {
+            showDeleteConfirmation = true
+        } label: {
+            HStack(spacing: 8) {
+                Image(systemName: "trash")
+                    .font(.subheadline.weight(.semibold))
+                Text("Remove Baby")
+                    .font(.subheadline.weight(.semibold))
+            }
+            .foregroundStyle(SlumberTheme.destructive)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 14)
+            .background(
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .fill(SlumberTheme.destructiveTint)
+            )
+        }
+        .buttonStyle(.plain)
+    }
+
+    // MARK: - State Helpers
+
+    private func selectBaby(_ baby: Baby) {
+        isAddingNew = false
+        selectedBabyID = baby.id
+        nameInput = baby.name
+        selectedColor = baby.accentColor
+        if let birthDate = baby.birthDate {
+            hasBirthDate = true
+            selectedBirthDate = birthDate
+        } else {
+            hasBirthDate = false
+            selectedBirthDate = Calendar.current.date(byAdding: .month, value: -3, to: .now) ?? .now
+        }
+    }
+
+    private func startAddingNewBaby() {
+        isAddingNew = true
+        selectedBabyID = nil
+        nameInput = ""
+        selectedColor = BabyColor.suggested(forIndex: babies.count)
+        hasBirthDate = false
+        selectedBirthDate = Calendar.current.date(byAdding: .month, value: -3, to: .now) ?? .now
+    }
+
+    private func saveChanges() {
+        let birthDateToSave: Date? = hasBirthDate ? selectedBirthDate : nil
+        do {
+            if isAddingNew {
+                _ = try TrackingManager.shared.addBaby(
+                    name: nameInput,
+                    birthDate: birthDateToSave,
+                    color: selectedColor
+                )
+            } else if let baby = selectedBaby {
+                try TrackingManager.shared.updateBaby(
+                    baby,
+                    name: nameInput,
+                    birthDate: birthDateToSave,
+                    color: selectedColor
+                )
+                if baby.id == babies.first?.id {
+                    BabyProfileStore.birthDate = birthDateToSave
+                }
+            }
+            WidgetCenter.shared.reloadAllTimelines()
+            ControlCenter.shared.reloadAllControls()
+            dismiss()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    private func deleteSelectedBaby() async {
+        guard let baby = selectedBaby else { return }
+        do {
+            try await TrackingManager.shared.deleteBaby(baby)
+            WidgetCenter.shared.reloadAllTimelines()
+            ControlCenter.shared.reloadAllControls()
+            dismiss()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+}
+
+#Preview {
+    BabyProfileSheet()
+        .modelContainer(SharedModelContainer.shared.container)
 }

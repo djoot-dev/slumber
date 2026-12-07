@@ -1,0 +1,106 @@
+import Foundation
+import SwiftData
+import SwiftUI
+
+/// Night-friendly, OLED-safe accent colors for distinguishing babies at a glance.
+enum BabyColor: String, CaseIterable, Codable, Sendable, Identifiable {
+    case amber
+    case sky
+    case sage
+    case coral
+    case rose
+    case lavender
+
+    var id: String { rawValue }
+
+    var displayName: String {
+        switch self {
+        case .amber: "Amber"
+        case .sky: "Twilight"
+        case .sage: "Sage"
+        case .coral: "Coral"
+        case .rose: "Rose"
+        case .lavender: "Lavender"
+        }
+    }
+
+    var color: Color {
+        switch self {
+        case .amber: Color(red: 0.961, green: 0.620, blue: 0.043)    // #F59E0B
+        case .sky: Color(red: 0.376, green: 0.647, blue: 0.980)      // #60A5FA
+        case .sage: Color(red: 0.369, green: 0.729, blue: 0.549)     // #5EBA8C
+        case .coral: Color(red: 0.976, green: 0.451, blue: 0.357)    // #F9735B
+        case .rose: Color(red: 0.925, green: 0.420, blue: 0.565)     // #EC6B90
+        case .lavender: Color(red: 0.655, green: 0.545, blue: 0.980) // #A78BFA
+        }
+    }
+
+    var tint: Color {
+        color.opacity(0.14)
+    }
+
+    var border: Color {
+        color.opacity(0.32)
+    }
+
+    static func from(token: String) -> BabyColor {
+        BabyColor(rawValue: token) ?? .amber
+    }
+
+    static func suggested(forIndex index: Int) -> BabyColor {
+        let palette = allCases
+        return palette[abs(index) % palette.count]
+    }
+}
+
+/// A baby profile stored in SwiftData so both the app and widgets share names, birth dates, and colors.
+@Model
+final class Baby {
+    var id: UUID
+    var name: String
+    var birthDate: Date?
+    var colorToken: String
+    var sortOrder: Int
+    var createdAt: Date
+
+    @Relationship(deleteRule: .cascade, inverse: \TrackingEvent.baby)
+    var events: [TrackingEvent] = []
+
+    var trimmedName: String {
+        name.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    var hasName: Bool {
+        !trimmedName.isEmpty
+    }
+
+    var accentColor: BabyColor {
+        BabyColor.from(token: colorToken)
+    }
+
+    func displayName(fallbackIndex: Int? = nil) -> String {
+        if hasName {
+            return trimmedName
+        }
+        if let fallbackIndex {
+            return "Baby \(fallbackIndex + 1)"
+        }
+        return "Baby"
+    }
+
+    init(
+        id: UUID = UUID(),
+        name: String = "",
+        birthDate: Date? = nil,
+        colorToken: String = BabyColor.amber.rawValue,
+        sortOrder: Int = 0,
+        createdAt: Date = Date()
+    ) {
+        self.id = id
+        self.name = name
+        self.birthDate = birthDate
+        self.colorToken = colorToken
+        self.sortOrder = sortOrder
+        self.createdAt = createdAt
+    }
+}
