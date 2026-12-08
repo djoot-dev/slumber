@@ -7,6 +7,7 @@ enum BabyProfileStore {
     static let volumeUnitKey = "slumberVolumeUnit"
     static let lastPumpLeftMlKey = "slumberLastPumpLeftMl"
     static let lastPumpRightMlKey = "slumberLastPumpRightMl"
+    static let lastBottleMlKey = "slumberLastBottleMl"
 
     static var userDefaults: UserDefaults {
         UserDefaults(suiteName: SharedModelContainer.appGroupIdentifier) ?? .standard
@@ -42,6 +43,16 @@ enum BabyProfileStore {
         }
         set {
             userDefaults.set(max(0, min(VolumeUnit.maxPerSideMl, newValue)), forKey: lastPumpRightMlKey)
+        }
+    }
+
+    static var lastBottleMl: Int {
+        get {
+            guard userDefaults.object(forKey: lastBottleMlKey) != nil else { return 120 }
+            return max(0, min(VolumeUnit.maxBottleMl, userDefaults.integer(forKey: lastBottleMlKey)))
+        }
+        set {
+            userDefaults.set(max(0, min(VolumeUnit.maxBottleMl, newValue)), forKey: lastBottleMlKey)
         }
     }
 

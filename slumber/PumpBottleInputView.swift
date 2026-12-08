@@ -42,16 +42,20 @@ struct PumpBottleInputView: View {
             }
 
             HStack(spacing: 10) {
-                DraggablePumpBottle(
+                DraggableVolumeBottle(
                     label: "Left",
                     volumeMl: $leftMl,
-                    unit: unit
+                    unit: unit,
+                    maxMl: VolumeUnit.maxPerSideMl,
+                    accentColor: QuickTrackerPalette.pump
                 )
 
-                DraggablePumpBottle(
+                DraggableVolumeBottle(
                     label: "Right",
                     volumeMl: $rightMl,
-                    unit: unit
+                    unit: unit,
+                    maxMl: VolumeUnit.maxPerSideMl,
+                    accentColor: QuickTrackerPalette.pump
                 )
             }
 
@@ -86,13 +90,84 @@ struct PumpBottleInputView: View {
     }
 }
 
-private struct DraggablePumpBottle: View {
+/// Single draggable visual bottle for adjusting and logging a bottle feed in warm coral.
+struct BottleVolumeInputView: View {
+    @Binding var volumeMl: Int
+    let unit: VolumeUnit
+    var headerTitle: String? = "Bottle Amount"
+    var onCancel: (() -> Void)? = nil
+    var onSave: (() -> Void)? = nil
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if let headerTitle {
+                HStack {
+                    HStack(spacing: 6) {
+                        BabyBottleIconView(size: 13)
+                        Text(headerTitle)
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(QuickTrackerPalette.bottle)
+                    }
+
+                    Spacer()
+
+                    if let onCancel {
+                        Button("Cancel", action: onCancel)
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(SlumberTheme.textSecondary)
+                            .buttonStyle(.plain)
+                    }
+                }
+            }
+
+            DraggableVolumeBottle(
+                label: "Bottle",
+                volumeMl: $volumeMl,
+                unit: unit,
+                maxMl: VolumeUnit.maxBottleMl,
+                accentColor: QuickTrackerPalette.bottle
+            )
+
+            if let onSave {
+                Button(action: onSave) {
+                    Text("Log \(unit.format(ml: volumeMl))")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Color(hex: 0x1A0B08))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 10)
+                        .background(
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .fill(QuickTrackerPalette.bottle)
+                        )
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(headerTitle != nil ? 12 : 0)
+        .background {
+            if headerTitle != nil {
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .fill(QuickTrackerPalette.bottle.opacity(0.10))
+            }
+        }
+        .overlay {
+            if headerTitle != nil {
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .strokeBorder(QuickTrackerPalette.bottle.opacity(0.34), lineWidth: 1)
+            }
+        }
+    }
+}
+
+struct DraggableVolumeBottle: View {
     let label: String
     @Binding var volumeMl: Int
     let unit: VolumeUnit
+    let maxMl: Int
+    let accentColor: Color
 
     private var fillFraction: CGFloat {
-        CGFloat(max(0, min(VolumeUnit.maxPerSideMl, volumeMl))) / CGFloat(VolumeUnit.maxPerSideMl)
+        CGFloat(max(0, min(maxMl, volumeMl))) / CGFloat(max(1, maxMl))
     }
 
     var body: some View {
@@ -124,8 +199,8 @@ private struct DraggablePumpBottle: View {
                     ZStack(alignment: .top) {
                         LinearGradient(
                             colors: [
-                                QuickTrackerPalette.pump.opacity(0.46),
-                                QuickTrackerPalette.pump.opacity(0.22)
+                                accentColor.opacity(0.46),
+                                accentColor.opacity(0.22)
                             ],
                             startPoint: .top,
                             endPoint: .bottom
@@ -133,7 +208,7 @@ private struct DraggablePumpBottle: View {
 
                         if fillHeight > 1 {
                             Rectangle()
-                                .fill(QuickTrackerPalette.pump)
+                                .fill(accentColor)
                                 .frame(height: 2)
                         }
                     }
@@ -174,7 +249,7 @@ private struct DraggablePumpBottle: View {
                 DragGesture(minimumDistance: 0)
                     .onChanged { value in
                         let ratio = max(0, min(1, (height - value.location.y) / height))
-                        let snapped = unit.snap(rawMl: Double(ratio) * Double(VolumeUnit.maxPerSideMl))
+                        let snapped = unit.snap(rawMl: Double(ratio) * Double(maxMl), maxMl: maxMl)
                         if snapped != volumeMl {
                             volumeMl = snapped
                         }
@@ -182,15 +257,15 @@ private struct DraggablePumpBottle: View {
             )
             .sensoryFeedback(.selection, trigger: volumeMl)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(label) side pump volume")
+            .accessibilityLabel("\(label) volume")
             .accessibilityValue(unit.format(ml: volumeMl))
             .accessibilityAdjustableAction { direction in
                 let delta: Double = unit == .oz ? 15 : 5
                 switch direction {
                 case .increment:
-                    volumeMl = unit.snap(rawMl: Double(volumeMl) + delta)
+                    volumeMl = unit.snap(rawMl: Double(volumeMl) + delta, maxMl: maxMl)
                 case .decrement:
-                    volumeMl = unit.snap(rawMl: Double(volumeMl) - delta)
+                    volumeMl = unit.snap(rawMl: Double(volumeMl) - delta, maxMl: maxMl)
                 @unknown default:
                     break
                 }

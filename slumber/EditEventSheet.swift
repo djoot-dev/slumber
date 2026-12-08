@@ -19,6 +19,7 @@ struct EditEventSheet: View {
     @State private var endTime: Date?
     @State private var diaperKind: DiaperKind
     @State private var nursingSide: NursingSide
+    @State private var bottleMl: Int
     @State private var pumpLeftMl: Int
     @State private var pumpRightMl: Int
     @State private var volumeUnit: VolumeUnit = BabyProfileStore.volumeUnit
@@ -35,12 +36,13 @@ struct EditEventSheet: View {
         _endTime = State(initialValue: event.endTime)
         _diaperKind = State(initialValue: event.diaperKind ?? .wet)
         _nursingSide = State(initialValue: event.nursingSide ?? .left)
+        _bottleMl = State(initialValue: event.bottleMl ?? BabyProfileStore.lastBottleMl)
         _pumpLeftMl = State(initialValue: event.pumpLeftMl ?? 0)
         _pumpRightMl = State(initialValue: event.pumpRightMl ?? 0)
     }
 
     private var isInstantEvent: Bool {
-        event.type == .diaper || event.type == .nursing
+        event.type == .diaper || event.type == .nursing || event.type == .bottle
     }
 
     private var accentColor: Color {
@@ -48,6 +50,7 @@ struct EditEventSheet: View {
         case .sleep: SlumberTheme.amber
         case .diaper: QuickTrackerPalette.wet
         case .nursing: QuickTrackerPalette.nursing
+        case .bottle: QuickTrackerPalette.bottle
         case .pump: QuickTrackerPalette.pump
         }
     }
@@ -57,6 +60,7 @@ struct EditEventSheet: View {
         case .sleep: "Edit Sleep"
         case .diaper: "Edit Diaper"
         case .nursing: "Edit Nursing"
+        case .bottle: "Edit Bottle"
         case .pump: "Edit Pump"
         }
     }
@@ -66,6 +70,7 @@ struct EditEventSheet: View {
         case .sleep: "Delete Sleep Session"
         case .diaper: "Delete Diaper Log"
         case .nursing: "Delete Nursing Log"
+        case .bottle: "Delete Bottle Log"
         case .pump: "Delete Pump Session"
         }
     }
@@ -101,6 +106,9 @@ struct EditEventSheet: View {
                     }
                     if event.type == .nursing {
                         nursingSideCard
+                    }
+                    if event.type == .bottle {
+                        bottleAmountCard
                     }
                     if event.type == .pump {
                         pumpOutputCard
@@ -283,6 +291,41 @@ struct EditEventSheet: View {
                     .buttonStyle(.plain)
                 }
             }
+        }
+        .padding(18)
+        .background(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .fill(SlumberTheme.cardBackground)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .strokeBorder(SlumberTheme.cardBorder, lineWidth: 1)
+        )
+    }
+
+    private var bottleAmountCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                HStack(spacing: 6) {
+                    BabyBottleIconView(size: 13)
+                    Text("Amount")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(QuickTrackerPalette.bottle)
+                }
+
+                Spacer()
+
+                Text(volumeUnit.format(ml: bottleMl))
+                    .font(.subheadline.weight(.semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(SlumberTheme.textPrimary)
+            }
+
+            BottleVolumeInputView(
+                volumeMl: $bottleMl,
+                unit: volumeUnit,
+                headerTitle: nil
+            )
         }
         .padding(18)
         .background(
@@ -577,6 +620,10 @@ struct EditEventSheet: View {
                 resolvedEndTime = startTime
             case .nursing:
                 updatedMetadata[TrackingEvent.MetadataKey.nursingSide] = nursingSide.rawValue
+                resolvedEndTime = startTime
+            case .bottle:
+                updatedMetadata[TrackingEvent.MetadataKey.bottleMl] = String(bottleMl)
+                BabyProfileStore.lastBottleMl = bottleMl
                 resolvedEndTime = startTime
             case .pump:
                 if pumpLeftMl > 0 || pumpRightMl > 0 {

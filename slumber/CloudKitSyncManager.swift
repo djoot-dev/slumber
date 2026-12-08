@@ -48,6 +48,7 @@ final class CloudKitSyncManager {
         static let trackDiapers = "trackDiapers"
         static let trackPumping = "trackPumping"
         static let trackNursing = "trackNursing"
+        static let trackBottle = "trackBottle"
         static let createdAt = "createdAt"
         static let updatedAt = "updatedAt"
     }
@@ -515,6 +516,7 @@ final class CloudKitSyncManager {
         record[BabyField.trackDiapers] = Int64(baby.trackDiapers ? 1 : 0) as CKRecordValue
         record[BabyField.trackPumping] = Int64(baby.trackPumping ? 1 : 0) as CKRecordValue
         record[BabyField.trackNursing] = Int64(baby.trackNursing ? 1 : 0) as CKRecordValue
+        record[BabyField.trackBottle] = Int64(baby.trackBottle ? 1 : 0) as CKRecordValue
         record[BabyField.createdAt] = baby.createdAt as CKRecordValue
         record[BabyField.updatedAt] = baby.updatedAt as CKRecordValue
         return record
@@ -616,6 +618,9 @@ final class CloudKitSyncManager {
             if let trackNursing = record[BabyField.trackNursing] as? Int64 {
                 existing.trackNursing = trackNursing != 0
             }
+            if let trackBottle = record[BabyField.trackBottle] as? Int64 {
+                existing.trackBottle = trackBottle != 0
+            }
             existing.cloudZoneName = zoneID.zoneName
             existing.cloudZoneOwnerName = isOwned ? nil : zoneID.ownerName
             existing.isOwnedByCurrentUser = isOwned
@@ -645,6 +650,7 @@ final class CloudKitSyncManager {
             trackDiapers: ((record[BabyField.trackDiapers] as? Int64) ?? 0) != 0,
             trackPumping: ((record[BabyField.trackPumping] as? Int64) ?? 0) != 0,
             trackNursing: ((record[BabyField.trackNursing] as? Int64) ?? 0) != 0,
+            trackBottle: ((record[BabyField.trackBottle] as? Int64) ?? 0) != 0,
             cloudZoneName: zoneID.zoneName,
             cloudZoneOwnerName: isOwned ? nil : zoneID.ownerName,
             isSharedWithOthers: !isOwned,

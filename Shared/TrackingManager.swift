@@ -145,7 +145,8 @@ final class TrackingManager {
         color: BabyColor,
         trackDiapers: Bool = false,
         trackPumping: Bool = false,
-        trackNursing: Bool = false
+        trackNursing: Bool = false,
+        trackBottle: Bool = false
     ) throws -> Baby {
         let existing = try fetchBabies()
         let nextOrder = (existing.map(\.sortOrder).max() ?? -1) + 1
@@ -159,6 +160,7 @@ final class TrackingManager {
             trackDiapers: trackDiapers,
             trackPumping: trackPumping,
             trackNursing: trackNursing,
+            trackBottle: trackBottle,
             updatedAt: now,
             needsCloudSync: true
         )
@@ -176,7 +178,8 @@ final class TrackingManager {
         color: BabyColor,
         trackDiapers: Bool? = nil,
         trackPumping: Bool? = nil,
-        trackNursing: Bool? = nil
+        trackNursing: Bool? = nil,
+        trackBottle: Bool? = nil
     ) throws {
         baby.name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         baby.birthDate = birthDate
@@ -189,6 +192,9 @@ final class TrackingManager {
         }
         if let trackNursing {
             baby.trackNursing = trackNursing
+        }
+        if let trackBottle {
+            baby.trackBottle = trackBottle
         }
         baby.updatedAt = Date()
         baby.needsCloudSync = true
@@ -361,6 +367,27 @@ final class TrackingManager {
             updatedAt: date,
             needsCloudSync: true
         )
+        modelContext.insert(event)
+        try modelContext.save()
+        NotificationCenter.default.post(name: .slumberLocalDataDidChange, object: nil)
+        return event
+    }
+
+    /// Logs an instant bottle feeding event (in milliliters) for `babyID` and remembers the amount as default.
+    @discardableResult
+    func logBottle(volumeMl: Int, for babyID: UUID? = nil, at date: Date = Date()) throws -> TrackingEvent {
+        let targetBaby = try resolveBaby(id: babyID)
+        let clamped = max(0, min(VolumeUnit.maxBottleMl, volumeMl))
+        let event = TrackingEvent(
+            type: .bottle,
+            startTime: date,
+            endTime: date,
+            metadata: [TrackingEvent.MetadataKey.bottleMl: String(clamped)],
+            baby: targetBaby,
+            updatedAt: date,
+            needsCloudSync: true
+        )
+        BabyProfileStore.lastBottleMl = clamped
         modelContext.insert(event)
         try modelContext.save()
         NotificationCenter.default.post(name: .slumberLocalDataDidChange, object: nil)

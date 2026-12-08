@@ -60,6 +60,7 @@ final class TrackingEvent {
     enum MetadataKey {
         static let diaperKind = "diaperKind"
         static let nursingSide = "nursingSide"
+        static let bottleMl = "bottleMl"
         static let pumpLeftMl = "pumpLeftMl"
         static let pumpRightMl = "pumpRightMl"
     }
@@ -98,6 +99,21 @@ final class TrackingEvent {
                 metadata[MetadataKey.nursingSide] = newValue.rawValue
             } else {
                 metadata.removeValue(forKey: MetadataKey.nursingSide)
+            }
+        }
+    }
+
+    var bottleMl: Int? {
+        get {
+            guard !isDetachedOrDeleted else { return nil }
+            return metadata[MetadataKey.bottleMl].flatMap(Int.init)
+        }
+        set {
+            guard !isDetachedOrDeleted else { return }
+            if let newValue {
+                metadata[MetadataKey.bottleMl] = String(max(0, newValue))
+            } else {
+                metadata.removeValue(forKey: MetadataKey.bottleMl)
             }
         }
     }

@@ -8,6 +8,7 @@ enum EventType: String, Codable, CaseIterable, Identifiable, Sendable {
     case diaper
     case pump
     case nursing
+    case bottle
 
     var id: String { rawValue }
 }
@@ -80,22 +81,23 @@ enum VolumeUnit: String, CaseIterable, Codable, Identifiable, Sendable {
     var label: String { rawValue }
 
     static let maxPerSideMl: Int = 200
+    static let maxBottleMl: Int = 240
     private static let mlPerOz: Double = 29.5735
 
     static var defaultForLocale: VolumeUnit {
         Locale.current.measurementSystem == .metric ? .ml : .oz
     }
 
-    /// Snaps a raw milliliter value to clean increments (`5 ml` or `0.5 oz`) within `0...maxPerSideMl`.
-    func snap(rawMl: Double) -> Int {
-        let clamped = max(0, min(Double(Self.maxPerSideMl), rawMl))
+    /// Snaps a raw milliliter value to clean increments (`5 ml` or `0.5 oz`) within `0...maxMl`.
+    func snap(rawMl: Double, maxMl: Int = VolumeUnit.maxPerSideMl) -> Int {
+        let clamped = max(0, min(Double(maxMl), rawMl))
         switch self {
         case .ml:
             return Int((clamped / 5.0).rounded()) * 5
         case .oz:
             let halfOzSteps = (clamped / Self.mlPerOz * 2.0).rounded()
             let snapped = Int((halfOzSteps / 2.0 * Self.mlPerOz).rounded())
-            return max(0, min(Self.maxPerSideMl, snapped))
+            return max(0, min(maxMl, snapped))
         }
     }
 

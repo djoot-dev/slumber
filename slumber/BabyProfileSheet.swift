@@ -24,6 +24,7 @@ struct BabyProfileSheet: View {
     @State private var trackDiapers = false
     @State private var trackPumping = false
     @State private var trackNursing = false
+    @State private var trackBottle = false
     @State private var volumeUnit: VolumeUnit = BabyProfileStore.volumeUnit
 
     @State private var showDeleteConfirmation = false
@@ -553,6 +554,34 @@ struct BabyProfileSheet: View {
             HStack(spacing: 12) {
                 ZStack {
                     Circle()
+                        .fill(QuickTrackerPalette.bottle.opacity(0.16))
+                        .frame(width: 34, height: 34)
+                    BabyBottleIconView(size: 15)
+                }
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Bottle")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(SlumberTheme.textPrimary)
+                    Text("1-tap usual amount & draggable adjuster")
+                        .font(.caption)
+                        .foregroundStyle(SlumberTheme.textSecondary)
+                }
+
+                Spacer()
+
+                Toggle("", isOn: $trackBottle)
+                    .labelsHidden()
+                    .tint(QuickTrackerPalette.bottle)
+            }
+
+            Rectangle()
+                .fill(SlumberTheme.cardBorder)
+                .frame(height: 1)
+
+            HStack(spacing: 12) {
+                ZStack {
+                    Circle()
                         .fill(QuickTrackerPalette.pump.opacity(0.16))
                         .frame(width: 34, height: 34)
                     Image(systemName: "waterbottle.fill")
@@ -576,7 +605,7 @@ struct BabyProfileSheet: View {
                     .tint(QuickTrackerPalette.pump)
             }
 
-            if trackPumping {
+            if trackPumping || trackBottle {
                 Rectangle()
                     .fill(SlumberTheme.cardBorder)
                     .frame(height: 1)
@@ -596,12 +625,12 @@ struct BabyProfileSheet: View {
                             } label: {
                                 Text(unit.label)
                                     .font(.caption.weight(.semibold))
-                                    .foregroundStyle(isSelected ? Color(hex: 0x19080E) : SlumberTheme.textSecondary)
+                                    .foregroundStyle(isSelected ? SlumberTheme.background : SlumberTheme.textSecondary)
                                     .padding(.horizontal, 12)
                                     .padding(.vertical, 6)
                                     .background(
                                         Capsule(style: .continuous)
-                                            .fill(isSelected ? QuickTrackerPalette.pump : SlumberTheme.elevatedControl)
+                                            .fill(isSelected ? SlumberTheme.amber : SlumberTheme.elevatedControl)
                                     )
                             }
                             .buttonStyle(.plain)
@@ -679,6 +708,7 @@ struct BabyProfileSheet: View {
         trackDiapers = baby.trackDiapers
         trackPumping = baby.trackPumping
         trackNursing = baby.trackNursing
+        trackBottle = baby.trackBottle
         volumeUnit = BabyProfileStore.volumeUnit
         if let birthDate = baby.birthDate {
             hasBirthDate = true
@@ -697,6 +727,7 @@ struct BabyProfileSheet: View {
         trackDiapers = false
         trackPumping = false
         trackNursing = false
+        trackBottle = false
         hasBirthDate = false
         selectedBirthDate = Calendar.current.date(byAdding: .month, value: -3, to: .now) ?? .now
     }
@@ -712,7 +743,8 @@ struct BabyProfileSheet: View {
                     color: selectedColor,
                     trackDiapers: trackDiapers,
                     trackPumping: trackPumping,
-                    trackNursing: trackNursing
+                    trackNursing: trackNursing,
+                    trackBottle: trackBottle
                 )
             } else if let baby = selectedBaby {
                 try TrackingManager.shared.updateBaby(
@@ -722,7 +754,8 @@ struct BabyProfileSheet: View {
                     color: selectedColor,
                     trackDiapers: trackDiapers,
                     trackPumping: trackPumping,
-                    trackNursing: trackNursing
+                    trackNursing: trackNursing,
+                    trackBottle: trackBottle
                 )
                 if baby.id == babies.first?.id {
                     BabyProfileStore.birthDate = birthDateToSave
@@ -751,7 +784,8 @@ struct BabyProfileSheet: View {
                 color: selectedColor,
                 trackDiapers: trackDiapers,
                 trackPumping: trackPumping,
-                trackNursing: trackNursing
+                trackNursing: trackNursing,
+                trackBottle: trackBottle
             )
             let (share, container) = try await CloudKitSyncManager.shared.prepareShare(for: baby)
             activeShareSession = ActiveCloudShareSession(share: share, container: container, baby: baby)

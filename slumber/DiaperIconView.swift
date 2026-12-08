@@ -6,7 +6,53 @@ enum QuickTrackerPalette {
     static let dirty = Color(hex: 0xC68B59)
     static let pump = Color(hex: 0xEC6B90)
     static let nursing = Color(hex: 0xA78BFA)
+    static let bottle = Color(hex: 0xF9735B)
     static let success = Color(hex: 0x5EBA8C)
+}
+
+/// Minimal monochrome baby bottle silhouette (nipple tip, collar, rounded body) matching SF Symbol weight.
+struct BabyBottleShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        let sx = rect.width / 16.0
+        let sy = rect.height / 16.0
+        func pt(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
+            CGPoint(x: rect.minX + x * sx, y: rect.minY + y * sy)
+        }
+
+        var path = Path()
+
+        // Nipple tip (centered top)
+        path.addRoundedRect(
+            in: CGRect(x: rect.minX + 6.5 * sx, y: rect.minY + 0.8 * sy, width: 3.0 * sx, height: 2.8 * sy),
+            cornerSize: CGSize(width: 1.5 * sx, height: 1.5 * sy)
+        )
+
+        // Collar ring
+        path.addRoundedRect(
+            in: CGRect(x: rect.minX + 4.4 * sx, y: rect.minY + 3.8 * sy, width: 7.2 * sx, height: 2.0 * sy),
+            cornerSize: CGSize(width: 1.0 * sx, height: 1.0 * sy)
+        )
+
+        // Main bottle body
+        path.addRoundedRect(
+            in: CGRect(x: rect.minX + 3.6 * sx, y: rect.minY + 6.4 * sy, width: 8.8 * sx, height: 8.8 * sy),
+            cornerSize: CGSize(width: 2.4 * sx, height: 2.4 * sy)
+        )
+
+        return path
+    }
+}
+
+/// Crisp baby bottle icon in warm coral.
+struct BabyBottleIconView: View {
+    var size: CGFloat = 14
+    var color: Color = QuickTrackerPalette.bottle
+
+    var body: some View {
+        BabyBottleShape()
+            .fill(color)
+            .frame(width: size, height: size)
+    }
 }
 
 /// Minimal monochrome swirl silhouette for Dirty diapers — crisp SF-weight vector with no cartoon face.
