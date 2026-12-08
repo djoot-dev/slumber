@@ -19,7 +19,7 @@ struct ContentView: View {
     @State private var showBabyProfile = false
     @State private var togglingBabyIDs: Set<UUID> = []
     @State private var historyFilter: HistoryFilter = .all
-    @State private var pendingPumpEventByBabyID: [UUID: TrackingEvent] = [:]
+    @State private var pendingPumpEventIDByBabyID: [UUID: UUID] = [:]
     @State private var pumpLeftDraftByBabyID: [UUID: Int] = [:]
     @State private var pumpRightDraftByBabyID: [UUID: Int] = [:]
     @State private var volumeUnit: VolumeUnit = BabyProfileStore.volumeUnit
@@ -56,7 +56,7 @@ struct ContentView: View {
     private var refreshedEvents: [TrackingEvent] {
         // Reading lastRefreshDate ensures scenePhase foregrounding re-evaluates derived state.
         _ = lastRefreshDate
-        return allEvents
+        return allEvents.filter { !$0.isDetachedOrDeleted }
     }
 
     private var sleepEvents: [TrackingEvent] {
@@ -114,6 +114,9 @@ struct ContentView: View {
                     let babySleepEvents = sleepEvents(for: baby)
                     let babyDiaperEvents = events(ofType: .diaper, for: baby)
                     let babyPumpEvents = events(ofType: .pump, for: baby)
+                    let pendingPump = pendingPumpEventIDByBabyID[baby.id].flatMap { pendingID in
+                        babyPumpEvents.first { $0.id == pendingID }
+                    }
                     BabyHeroCard(
                         baby: baby,
                         fallbackIndex: index,
@@ -121,7 +124,7 @@ struct ContentView: View {
                         events: babySleepEvents,
                         diaperEvents: babyDiaperEvents,
                         pumpEvents: babyPumpEvents,
-                        pendingPumpEvent: pendingPumpEventByBabyID[baby.id],
+                        pendingPumpEvent: pendingPump,
                         pumpLeftDraft: Binding(
                             get: { pumpLeftDraftByBabyID[baby.id] ?? BabyProfileStore.lastPumpLeftMl },
                             set: { pumpLeftDraftByBabyID[baby.id] = $0 }
@@ -777,10 +780,10 @@ struct ContentView: View {
                 withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) {
                     pumpLeftDraftByBabyID[baby.id] = BabyProfileStore.lastPumpLeftMl
                     pumpRightDraftByBabyID[baby.id] = BabyProfileStore.lastPumpRightMl
-                    pendingPumpEventByBabyID[baby.id] = event
+                    pendingPumpEventIDByBabyID[baby.id] = event.id
                 }
             } else {
-                pendingPumpEventByBabyID.removeValue(forKey: baby.id)
+                pendingPumpEventIDByBabyID.removeValue(forKey: baby.id)
             }
             lastRefreshDate = Date()
         } catch {
@@ -789,13 +792,17 @@ struct ContentView: View {
     }
 
     private func savePendingPumpVolume(for baby: Baby) {
-        guard let event = pendingPumpEventByBabyID[baby.id] else { return }
+        guard let eventID = pendingPumpEventIDByBabyID[baby.id],
+              let event = refreshedEvents.first(where: { $0.id == eventID }) else {
+            pendingPumpEventIDByBabyID.removeValue(forKey: baby.id)
+            return
+        }
         let left = pumpLeftDraftByBabyID[baby.id] ?? BabyProfileStore.lastPumpLeftMl
         let right = pumpRightDraftByBabyID[baby.id] ?? BabyProfileStore.lastPumpRightMl
         do {
             try TrackingManager.shared.updatePumpVolumes(event, leftMl: left, rightMl: right)
             withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) {
-                _ = pendingPumpEventByBabyID.removeValue(forKey: baby.id)
+                _ = pendingPumpEventIDByBabyID.removeValue(forKey: baby.id)
             }
             lastRefreshDate = Date()
         } catch {
@@ -805,14 +812,14 @@ struct ContentView: View {
 
     private func skipPendingPumpVolume(for baby: Baby) {
         withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) {
-            _ = pendingPumpEventByBabyID.removeValue(forKey: baby.id)
+            _ = pendingPumpEventIDByBabyID.removeValue(forKey: baby.id)
         }
     }
 
     private func deleteEvent(_ event: TrackingEvent) async {
         do {
-            if let babyID = event.baby?.id, pendingPumpEventByBabyID[babyID]?.id == event.id {
-                pendingPumpEventByBabyID.removeValue(forKey: babyID)
+            if let babyID = event.baby?.id, pendingPumpEventIDByBabyID[babyID] == event.id {
+                pendingPumpEventIDByBabyID.removeValue(forKey: babyID)
             }
             let wasSleep = event.type == .sleep
             try await TrackingManager.shared.deleteEvent(event)
@@ -1515,6 +1522,14 @@ private struct EventHistoryRow: View {
     }
 
     var body: some View {
+        if event.isDetachedOrDeleted {
+            EmptyView()
+        } else {
+            rowContent
+        }
+    }
+
+    private var rowContent: some View {
         HStack(spacing: 14) {
             leadingBadge
 

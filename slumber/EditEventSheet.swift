@@ -503,7 +503,7 @@ struct EditEventSheet: View {
     }
 
     private func saveChanges() async {
-        guard isValidRange, !isProcessing else { return }
+        guard isValidRange, !isProcessing, !event.isDetachedOrDeleted else { return }
         isProcessing = true
         defer { isProcessing = false }
 

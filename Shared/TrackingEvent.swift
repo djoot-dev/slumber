@@ -63,12 +63,20 @@ final class TrackingEvent {
         static let pumpRightMl = "pumpRightMl"
     }
 
+    /// Returns `true` when this SwiftData model has been deleted or detached from its `ModelContext`,
+    /// in which case reading faulted attributes (such as `metadata`) would trap.
+    var isDetachedOrDeleted: Bool {
+        isDeleted || (modelContext == nil && persistentModelID.storeIdentifier != nil)
+    }
+
     var diaperKind: DiaperKind? {
         get {
-            guard let raw = metadata[MetadataKey.diaperKind] else { return nil }
+            guard !isDetachedOrDeleted,
+                  let raw = metadata[MetadataKey.diaperKind] else { return nil }
             return DiaperKind(rawValue: raw)
         }
         set {
+            guard !isDetachedOrDeleted else { return }
             if let newValue {
                 metadata[MetadataKey.diaperKind] = newValue.rawValue
             } else {
@@ -79,9 +87,11 @@ final class TrackingEvent {
 
     var pumpLeftMl: Int? {
         get {
-            metadata[MetadataKey.pumpLeftMl].flatMap(Int.init)
+            guard !isDetachedOrDeleted else { return nil }
+            return metadata[MetadataKey.pumpLeftMl].flatMap(Int.init)
         }
         set {
+            guard !isDetachedOrDeleted else { return }
             if let newValue {
                 metadata[MetadataKey.pumpLeftMl] = String(max(0, newValue))
             } else {
@@ -92,9 +102,11 @@ final class TrackingEvent {
 
     var pumpRightMl: Int? {
         get {
-            metadata[MetadataKey.pumpRightMl].flatMap(Int.init)
+            guard !isDetachedOrDeleted else { return nil }
+            return metadata[MetadataKey.pumpRightMl].flatMap(Int.init)
         }
         set {
+            guard !isDetachedOrDeleted else { return }
             if let newValue {
                 metadata[MetadataKey.pumpRightMl] = String(max(0, newValue))
             } else {
@@ -104,6 +116,7 @@ final class TrackingEvent {
     }
 
     var pumpTotalMl: Int? {
+        guard !isDetachedOrDeleted else { return nil }
         guard pumpLeftMl != nil || pumpRightMl != nil else { return nil }
         return (pumpLeftMl ?? 0) + (pumpRightMl ?? 0)
     }
