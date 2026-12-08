@@ -21,6 +21,9 @@ struct BabyProfileSheet: View {
     @State private var selectedColor: BabyColor = .amber
     @State private var hasBirthDate = false
     @State private var selectedBirthDate: Date = Calendar.current.date(byAdding: .month, value: -3, to: .now) ?? .now
+    @State private var trackDiapers = false
+    @State private var trackPumping = false
+    @State private var volumeUnit: VolumeUnit = BabyProfileStore.volumeUnit
 
     @State private var showDeleteConfirmation = false
     @State private var errorMessage: String?
@@ -58,6 +61,7 @@ struct BabyProfileSheet: View {
                     previewBanner
                     nameAndColorCard
                     birthDateCard
+                    quickTrackersCard
 
                     if !isAddingNew, let baby = selectedBaby {
                         sharingCard(for: baby)
@@ -473,6 +477,119 @@ struct BabyProfileSheet: View {
         )
     }
 
+    // MARK: - Quick Trackers Card
+
+    private var quickTrackersCard: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Quick Trackers")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(SlumberTheme.textSecondary)
+
+                Text("Optional 1-tap controls shown under this baby's sleep card.")
+                    .font(.caption)
+                    .foregroundStyle(SlumberTheme.textSecondary.opacity(0.85))
+            }
+
+            HStack(spacing: 12) {
+                ZStack {
+                    Circle()
+                        .fill(Color.white.opacity(0.08))
+                        .frame(width: 34, height: 34)
+                    DiaperIconView(kind: .both, size: 13)
+                }
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Diapers")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(SlumberTheme.textPrimary)
+                    Text("1-tap Wet, Dirty, or Both pill")
+                        .font(.caption)
+                        .foregroundStyle(SlumberTheme.textSecondary)
+                }
+
+                Spacer()
+
+                Toggle("", isOn: $trackDiapers)
+                    .labelsHidden()
+                    .tint(QuickTrackerPalette.wet)
+            }
+
+            Rectangle()
+                .fill(SlumberTheme.cardBorder)
+                .frame(height: 1)
+
+            HStack(spacing: 12) {
+                ZStack {
+                    Circle()
+                        .fill(QuickTrackerPalette.pump.opacity(0.16))
+                        .frame(width: 34, height: 34)
+                    Image(systemName: "waterbottle.fill")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(QuickTrackerPalette.pump)
+                }
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Pumping")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(SlumberTheme.textPrimary)
+                    Text("Timer & draggable L/R bottle output")
+                        .font(.caption)
+                        .foregroundStyle(SlumberTheme.textSecondary)
+                }
+
+                Spacer()
+
+                Toggle("", isOn: $trackPumping)
+                    .labelsHidden()
+                    .tint(QuickTrackerPalette.pump)
+            }
+
+            if trackPumping {
+                Rectangle()
+                    .fill(SlumberTheme.cardBorder)
+                    .frame(height: 1)
+
+                HStack {
+                    Text("Volume Units")
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(SlumberTheme.textSecondary)
+
+                    Spacer()
+
+                    HStack(spacing: 4) {
+                        ForEach(VolumeUnit.allCases) { unit in
+                            let isSelected = volumeUnit == unit
+                            Button {
+                                volumeUnit = unit
+                            } label: {
+                                Text(unit.label)
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(isSelected ? Color(hex: 0x19080E) : SlumberTheme.textSecondary)
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 6)
+                                    .background(
+                                        Capsule(style: .continuous)
+                                            .fill(isSelected ? QuickTrackerPalette.pump : SlumberTheme.elevatedControl)
+                                    )
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+            }
+        }
+        .padding(18)
+        .background(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .fill(SlumberTheme.cardBackground)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .strokeBorder(SlumberTheme.cardBorder, lineWidth: 1)
+        )
+    }
+
     // MARK: - Actions
 
     private var addAnotherBabyButton: some View {
@@ -528,6 +645,9 @@ struct BabyProfileSheet: View {
         selectedBabyID = baby.id
         nameInput = baby.name
         selectedColor = baby.accentColor
+        trackDiapers = baby.trackDiapers
+        trackPumping = baby.trackPumping
+        volumeUnit = BabyProfileStore.volumeUnit
         if let birthDate = baby.birthDate {
             hasBirthDate = true
             selectedBirthDate = birthDate
@@ -542,6 +662,8 @@ struct BabyProfileSheet: View {
         selectedBabyID = nil
         nameInput = ""
         selectedColor = BabyColor.suggested(forIndex: babies.count)
+        trackDiapers = false
+        trackPumping = false
         hasBirthDate = false
         selectedBirthDate = Calendar.current.date(byAdding: .month, value: -3, to: .now) ?? .now
     }
@@ -549,18 +671,23 @@ struct BabyProfileSheet: View {
     private func saveChanges() {
         let birthDateToSave: Date? = hasBirthDate ? selectedBirthDate : nil
         do {
+            BabyProfileStore.volumeUnit = volumeUnit
             if isAddingNew {
                 _ = try TrackingManager.shared.addBaby(
                     name: nameInput,
                     birthDate: birthDateToSave,
-                    color: selectedColor
+                    color: selectedColor,
+                    trackDiapers: trackDiapers,
+                    trackPumping: trackPumping
                 )
             } else if let baby = selectedBaby {
                 try TrackingManager.shared.updateBaby(
                     baby,
                     name: nameInput,
                     birthDate: birthDateToSave,
-                    color: selectedColor
+                    color: selectedColor,
+                    trackDiapers: trackDiapers,
+                    trackPumping: trackPumping
                 )
                 if baby.id == babies.first?.id {
                     BabyProfileStore.birthDate = birthDateToSave
@@ -581,11 +708,14 @@ struct BabyProfileSheet: View {
         do {
             // Persist any unsaved name/color/birthDate edits before generating the share.
             let birthDateToSave: Date? = hasBirthDate ? selectedBirthDate : nil
+            BabyProfileStore.volumeUnit = volumeUnit
             try TrackingManager.shared.updateBaby(
                 baby,
                 name: nameInput,
                 birthDate: birthDateToSave,
-                color: selectedColor
+                color: selectedColor,
+                trackDiapers: trackDiapers,
+                trackPumping: trackPumping
             )
             let (share, container) = try await CloudKitSyncManager.shared.prepareShare(for: baby)
             activeShareSession = ActiveCloudShareSession(share: share, container: container, baby: baby)

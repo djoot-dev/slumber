@@ -4,9 +4,45 @@ import Foundation
 /// so both the main app and `SlumberWidgets` can use age-aware sleep predictions.
 enum BabyProfileStore {
     static let birthDateKey = "babyBirthDateTimestamp"
+    static let volumeUnitKey = "slumberVolumeUnit"
+    static let lastPumpLeftMlKey = "slumberLastPumpLeftMl"
+    static let lastPumpRightMlKey = "slumberLastPumpRightMl"
 
     static var userDefaults: UserDefaults {
         UserDefaults(suiteName: SharedModelContainer.appGroupIdentifier) ?? .standard
+    }
+
+    static var volumeUnit: VolumeUnit {
+        get {
+            guard let raw = userDefaults.string(forKey: volumeUnitKey),
+                  let unit = VolumeUnit(rawValue: raw) else {
+                return .defaultForLocale
+            }
+            return unit
+        }
+        set {
+            userDefaults.set(newValue.rawValue, forKey: volumeUnitKey)
+        }
+    }
+
+    static var lastPumpLeftMl: Int {
+        get {
+            guard userDefaults.object(forKey: lastPumpLeftMlKey) != nil else { return 60 }
+            return max(0, min(VolumeUnit.maxPerSideMl, userDefaults.integer(forKey: lastPumpLeftMlKey)))
+        }
+        set {
+            userDefaults.set(max(0, min(VolumeUnit.maxPerSideMl, newValue)), forKey: lastPumpLeftMlKey)
+        }
+    }
+
+    static var lastPumpRightMl: Int {
+        get {
+            guard userDefaults.object(forKey: lastPumpRightMlKey) != nil else { return 60 }
+            return max(0, min(VolumeUnit.maxPerSideMl, userDefaults.integer(forKey: lastPumpRightMlKey)))
+        }
+        set {
+            userDefaults.set(max(0, min(VolumeUnit.maxPerSideMl, newValue)), forKey: lastPumpRightMlKey)
+        }
     }
 
     /// The baby's birth date, or `nil` if not yet configured.

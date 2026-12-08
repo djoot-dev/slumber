@@ -45,6 +45,8 @@ final class CloudKitSyncManager {
         static let birthDate = "birthDate"
         static let colorToken = "colorToken"
         static let sortOrder = "sortOrder"
+        static let trackDiapers = "trackDiapers"
+        static let trackPumping = "trackPumping"
         static let createdAt = "createdAt"
         static let updatedAt = "updatedAt"
     }
@@ -509,6 +511,8 @@ final class CloudKitSyncManager {
         record[BabyField.birthDate] = baby.birthDate as CKRecordValue?
         record[BabyField.colorToken] = baby.colorToken as CKRecordValue
         record[BabyField.sortOrder] = Int64(baby.sortOrder) as CKRecordValue
+        record[BabyField.trackDiapers] = Int64(baby.trackDiapers ? 1 : 0) as CKRecordValue
+        record[BabyField.trackPumping] = Int64(baby.trackPumping ? 1 : 0) as CKRecordValue
         record[BabyField.createdAt] = baby.createdAt as CKRecordValue
         record[BabyField.updatedAt] = baby.updatedAt as CKRecordValue
         return record
@@ -601,6 +605,12 @@ final class CloudKitSyncManager {
             if let sortOrder = record[BabyField.sortOrder] as? Int64 {
                 existing.sortOrder = Int(sortOrder)
             }
+            if let trackDiapers = record[BabyField.trackDiapers] as? Int64 {
+                existing.trackDiapers = trackDiapers != 0
+            }
+            if let trackPumping = record[BabyField.trackPumping] as? Int64 {
+                existing.trackPumping = trackPumping != 0
+            }
             existing.cloudZoneName = zoneID.zoneName
             existing.cloudZoneOwnerName = isOwned ? nil : zoneID.ownerName
             existing.isOwnedByCurrentUser = isOwned
@@ -627,6 +637,8 @@ final class CloudKitSyncManager {
             colorToken: (record[BabyField.colorToken] as? String) ?? BabyColor.amber.rawValue,
             sortOrder: sortOrder,
             createdAt: (record[BabyField.createdAt] as? Date) ?? Date(),
+            trackDiapers: ((record[BabyField.trackDiapers] as? Int64) ?? 0) != 0,
+            trackPumping: ((record[BabyField.trackPumping] as? Int64) ?? 0) != 0,
             cloudZoneName: zoneID.zoneName,
             cloudZoneOwnerName: isOwned ? nil : zoneID.ownerName,
             isSharedWithOthers: !isOwned,

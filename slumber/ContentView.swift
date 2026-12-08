@@ -18,9 +18,32 @@ struct ContentView: View {
     @State private var profileSheetBabyID: UUID?
     @State private var showBabyProfile = false
     @State private var togglingBabyIDs: Set<UUID> = []
+    @State private var historyFilter: HistoryFilter = .all
+    @State private var pendingPumpEventByBabyID: [UUID: TrackingEvent] = [:]
+    @State private var pumpLeftDraftByBabyID: [UUID: Int] = [:]
+    @State private var pumpRightDraftByBabyID: [UUID: Int] = [:]
+    @State private var volumeUnit: VolumeUnit = BabyProfileStore.volumeUnit
     @State private var errorMessage: String?
     @State private var lastRefreshDate = Date()
     private let cloudSync = CloudKitSyncManager.shared
+
+    private enum HistoryFilter: String, CaseIterable, Identifiable {
+        case all
+        case sleep
+        case diaper
+        case pump
+
+        var id: String { rawValue }
+
+        var label: String {
+            switch self {
+            case .all: "All"
+            case .sleep: "Sleep"
+            case .diaper: "Diaper"
+            case .pump: "Pump"
+            }
+        }
+    }
 
     private var isMultiBaby: Bool {
         babies.count > 1
@@ -30,29 +53,84 @@ struct ContentView: View {
         babies.first
     }
 
-    private var sleepEvents: [TrackingEvent] {
+    private var refreshedEvents: [TrackingEvent] {
         // Reading lastRefreshDate ensures scenePhase foregrounding re-evaluates derived state.
         _ = lastRefreshDate
-        return allEvents.filter { $0.type == .sleep }
+        return allEvents
+    }
+
+    private var sleepEvents: [TrackingEvent] {
+        refreshedEvents.filter { $0.type == .sleep }
+    }
+
+    private var showDiaperFilter: Bool {
+        babies.contains(where: \.trackDiapers) || refreshedEvents.contains { $0.type == .diaper }
+    }
+
+    private var showPumpFilter: Bool {
+        babies.contains(where: \.trackPumping) || refreshedEvents.contains { $0.type == .pump }
+    }
+
+    private var hasExtraTrackers: Bool {
+        showDiaperFilter || showPumpFilter
+    }
+
+    private var availableHistoryFilters: [HistoryFilter] {
+        var filters: [HistoryFilter] = [.all, .sleep]
+        if showDiaperFilter { filters.append(.diaper) }
+        if showPumpFilter { filters.append(.pump) }
+        return filters
+    }
+
+    private var displayedHistoryEvents: [TrackingEvent] {
+        switch historyFilter {
+        case .all:
+            return hasExtraTrackers ? refreshedEvents : sleepEvents
+        case .sleep:
+            return sleepEvents
+        case .diaper:
+            return refreshedEvents.filter { $0.type == .diaper }
+        case .pump:
+            return refreshedEvents.filter { $0.type == .pump }
+        }
+    }
+
+    private func events(ofType type: EventType, for baby: Baby) -> [TrackingEvent] {
+        let matchingType = refreshedEvents.filter { $0.type == type }
+        if babies.count <= 1 {
+            return matchingType
+        }
+        return matchingType.filter { $0.baby?.id == baby.id }
     }
 
     private func sleepEvents(for baby: Baby) -> [TrackingEvent] {
-        if babies.count <= 1 {
-            return sleepEvents
-        }
-        return sleepEvents.filter { $0.baby?.id == baby.id }
+        events(ofType: .sleep, for: baby)
     }
 
     var body: some View {
         NavigationStack {
             List {
                 ForEach(Array(babies.enumerated()), id: \.element.id) { index, baby in
-                    let babyEvents = sleepEvents(for: baby)
+                    let babySleepEvents = sleepEvents(for: baby)
+                    let babyDiaperEvents = events(ofType: .diaper, for: baby)
+                    let babyPumpEvents = events(ofType: .pump, for: baby)
                     BabyHeroCard(
                         baby: baby,
                         fallbackIndex: index,
                         isMultiBaby: isMultiBaby,
-                        events: babyEvents,
+                        events: babySleepEvents,
+                        diaperEvents: babyDiaperEvents,
+                        pumpEvents: babyPumpEvents,
+                        pendingPumpEvent: pendingPumpEventByBabyID[baby.id],
+                        pumpLeftDraft: Binding(
+                            get: { pumpLeftDraftByBabyID[baby.id] ?? BabyProfileStore.lastPumpLeftMl },
+                            set: { pumpLeftDraftByBabyID[baby.id] = $0 }
+                        ),
+                        pumpRightDraft: Binding(
+                            get: { pumpRightDraftByBabyID[baby.id] ?? BabyProfileStore.lastPumpRightMl },
+                            set: { pumpRightDraftByBabyID[baby.id] = $0 }
+                        ),
+                        volumeUnit: volumeUnit,
                         isToggling: togglingBabyIDs.contains(baby.id),
                         onToggleSleep: {
                             Task {
@@ -63,6 +141,20 @@ struct ContentView: View {
                             Task {
                                 await togglePause(for: baby)
                             }
+                        },
+                        onLogDiaper: { kind in
+                            logDiaper(kind, for: baby)
+                        },
+                        onTogglePump: {
+                            Task {
+                                await togglePump(for: baby)
+                            }
+                        },
+                        onSavePumpVolume: {
+                            savePendingPumpVolume(for: baby)
+                        },
+                        onSkipPumpVolume: {
+                            skipPendingPumpVolume(for: baby)
                         },
                         onOpenProfile: {
                             profileSheetBabyID = baby.id
@@ -125,7 +217,10 @@ struct ContentView: View {
                 EditEventSheet(event: event)
                     .preferredColorScheme(.dark)
             }
-            .sheet(isPresented: $showBabyProfile) {
+            .sheet(isPresented: $showBabyProfile, onDismiss: {
+                volumeUnit = BabyProfileStore.volumeUnit
+                lastRefreshDate = Date()
+            }) {
                 BabyProfileSheet(initialBabyID: profileSheetBabyID)
                     .preferredColorScheme(.dark)
             }
@@ -158,6 +253,7 @@ struct ContentView: View {
             }
             .onChange(of: scenePhase) { _, newPhase in
                 if newPhase == .active {
+                    volumeUnit = BabyProfileStore.volumeUnit
                     Task {
                         await refreshExternalChanges()
                         cloudSync.handleSceneDidBecomeActive()
@@ -362,26 +458,58 @@ struct ContentView: View {
                     VStack(spacing: 10) {
                         ForEach(Array(babies.enumerated()), id: \.element.id) { index, baby in
                             let summary = todaySummary(for: sleepEvents(for: baby), at: context.date)
-                            HStack(spacing: 10) {
-                                Circle()
-                                    .fill(baby.accentColor.color)
-                                    .frame(width: 9, height: 9)
+                            let diaperCounts = todayDiaperCounts(for: events(ofType: .diaper, for: baby), at: context.date)
+                            let pumpedMl = todayPumpedMl(for: events(ofType: .pump, for: baby), at: context.date)
 
-                                Text(baby.displayName(fallbackIndex: index))
-                                    .font(.subheadline.weight(.semibold))
-                                    .foregroundStyle(SlumberTheme.textPrimary)
-                                    .lineLimit(1)
+                            VStack(alignment: .leading, spacing: 6) {
+                                HStack(spacing: 10) {
+                                    Circle()
+                                        .fill(baby.accentColor.color)
+                                        .frame(width: 9, height: 9)
 
-                                Spacer()
+                                    Text(baby.displayName(fallbackIndex: index))
+                                        .font(.subheadline.weight(.semibold))
+                                        .foregroundStyle(SlumberTheme.textPrimary)
+                                        .lineLimit(1)
 
-                                Text(SleepFormatting.formatDuration(summary.totalDuration))
-                                    .font(.subheadline.weight(.bold))
-                                    .monospacedDigit()
-                                    .foregroundStyle(SlumberTheme.textPrimary)
+                                    Spacer()
 
-                                Text("· \(summary.sessionCount) \(summary.sessionCount == 1 ? "session" : "sessions")")
-                                    .font(.caption)
-                                    .foregroundStyle(SlumberTheme.textSecondary)
+                                    Text(SleepFormatting.formatDuration(summary.totalDuration))
+                                        .font(.subheadline.weight(.bold))
+                                        .monospacedDigit()
+                                        .foregroundStyle(SlumberTheme.textPrimary)
+
+                                    Text("· \(summary.sessionCount) \(summary.sessionCount == 1 ? "session" : "sessions")")
+                                        .font(.caption)
+                                        .foregroundStyle(SlumberTheme.textSecondary)
+                                }
+
+                                if baby.trackDiapers || baby.trackPumping {
+                                    HStack(spacing: 12) {
+                                        if baby.trackDiapers {
+                                            HStack(spacing: 4) {
+                                                DiaperIconView(kind: .wet, size: 10)
+                                                Text("\(diaperCounts.wet)W · \(diaperCounts.dirty)D")
+                                                    .font(.caption.weight(.medium))
+                                                    .monospacedDigit()
+                                                    .foregroundStyle(SlumberTheme.textSecondary)
+                                            }
+                                        }
+
+                                        if baby.trackPumping {
+                                            HStack(spacing: 4) {
+                                                Image(systemName: "waterbottle.fill")
+                                                    .font(.system(size: 10, weight: .semibold))
+                                                    .foregroundStyle(QuickTrackerPalette.pump)
+                                                Text(volumeUnit.format(ml: pumpedMl))
+                                                    .font(.caption.weight(.medium))
+                                                    .monospacedDigit()
+                                                    .foregroundStyle(SlumberTheme.textSecondary)
+                                            }
+                                        }
+                                    }
+                                    .padding(.leading, 19)
+                                }
                             }
                             .padding(.horizontal, 14)
                             .padding(.vertical, 12)
@@ -394,21 +522,65 @@ struct ContentView: View {
                 } else {
                     let summary = todaySummary(for: sleepEvents, at: context.date)
                     let accent = primaryBaby?.accentColor.color ?? SlumberTheme.amber
+                    let tracksDiapers = primaryBaby?.trackDiapers ?? false
+                    let tracksPumping = primaryBaby?.trackPumping ?? false
 
-                    HStack(spacing: 12) {
-                        summaryStatTile(
-                            title: "Total Sleep",
-                            value: SleepFormatting.formatDuration(summary.totalDuration),
-                            icon: "bed.double.fill",
-                            accent: accent
-                        )
+                    if !tracksDiapers && !tracksPumping {
+                        HStack(spacing: 12) {
+                            summaryStatTile(
+                                title: "Total Sleep",
+                                value: SleepFormatting.formatDuration(summary.totalDuration),
+                                icon: "bed.double.fill",
+                                accent: accent
+                            )
 
-                        summaryStatTile(
-                            title: "Sessions",
-                            value: "\(summary.sessionCount)",
-                            icon: "moon.stars.fill",
-                            accent: accent
+                            summaryStatTile(
+                                title: "Sessions",
+                                value: "\(summary.sessionCount)",
+                                icon: "moon.stars.fill",
+                                accent: accent
+                            )
+                        }
+                    } else {
+                        let diaperCounts = todayDiaperCounts(
+                            for: primaryBaby.map { events(ofType: .diaper, for: $0) } ?? [],
+                            at: context.date
                         )
+                        let pumpedMl = todayPumpedMl(
+                            for: primaryBaby.map { events(ofType: .pump, for: $0) } ?? [],
+                            at: context.date
+                        )
+                        let compact = tracksDiapers && tracksPumping
+
+                        HStack(spacing: compact ? 8 : 12) {
+                            summaryStatTile(
+                                title: "Total Sleep",
+                                value: SleepFormatting.formatDuration(summary.totalDuration),
+                                icon: "bed.double.fill",
+                                accent: accent,
+                                compact: compact
+                            )
+
+                            if tracksDiapers {
+                                summaryStatTile(
+                                    title: "Diapers",
+                                    value: "\(diaperCounts.wet)W · \(diaperCounts.dirty)D",
+                                    icon: "drop.fill",
+                                    accent: QuickTrackerPalette.wet,
+                                    compact: compact
+                                )
+                            }
+
+                            if tracksPumping {
+                                summaryStatTile(
+                                    title: "Pumped",
+                                    value: volumeUnit.format(ml: pumpedMl),
+                                    icon: "waterbottle.fill",
+                                    accent: QuickTrackerPalette.pump,
+                                    compact: compact
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -424,24 +596,33 @@ struct ContentView: View {
         }
     }
 
-    private func summaryStatTile(title: String, value: String, icon: String, accent: Color) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 6) {
+    private func summaryStatTile(
+        title: String,
+        value: String,
+        icon: String,
+        accent: Color,
+        compact: Bool = false
+    ) -> some View {
+        VStack(alignment: .leading, spacing: compact ? 6 : 8) {
+            HStack(spacing: 5) {
                 Image(systemName: icon)
-                    .font(.caption.weight(.semibold))
+                    .font(.caption2.weight(.semibold))
                     .foregroundStyle(accent)
                 Text(title)
                     .font(.caption.weight(.medium))
                     .foregroundStyle(SlumberTheme.textSecondary)
+                    .lineLimit(1)
             }
 
             Text(value)
-                .font(.system(size: 26, weight: .bold, design: .rounded))
+                .font(.system(size: compact ? 18 : 26, weight: .bold, design: .rounded))
                 .monospacedDigit()
                 .foregroundStyle(SlumberTheme.textPrimary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(14)
+        .padding(compact ? 11 : 14)
         .background(
             RoundedRectangle(cornerRadius: 14, style: .continuous)
                 .fill(SlumberTheme.elevatedControl)
@@ -451,23 +632,54 @@ struct ContentView: View {
     // MARK: - Recent History
 
     private var recentHistoryHeader: some View {
-        Text("Recent History")
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(SlumberTheme.textSecondary)
-            .frame(maxWidth: .infinity, alignment: .leading)
+        HStack(spacing: 8) {
+            Text("Recent History")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(SlumberTheme.textSecondary)
+
+            Spacer(minLength: 8)
+
+            if hasExtraTrackers {
+                HStack(spacing: 4) {
+                    ForEach(availableHistoryFilters) { filter in
+                        let isSelected = historyFilter == filter
+                        Button {
+                            withAnimation(.easeInOut(duration: 0.15)) {
+                                historyFilter = filter
+                            }
+                        } label: {
+                            Text(filter.label)
+                                .font(.caption2.weight(.semibold))
+                                .foregroundStyle(isSelected ? SlumberTheme.background : SlumberTheme.textSecondary)
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 4)
+                                .background(
+                                    Capsule(style: .continuous)
+                                        .fill(isSelected ? SlumberTheme.amber : SlumberTheme.elevatedControl)
+                                )
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     @ViewBuilder
     private var recentHistoryRows: some View {
-        if sleepEvents.isEmpty {
+        let eventsToDisplay = displayedHistoryEvents
+        if eventsToDisplay.isEmpty {
             VStack(spacing: 10) {
-                Image(systemName: "moon.zzz")
+                Image(systemName: historyFilter == .diaper ? "drop" : (historyFilter == .pump ? "waterbottle" : "moon.zzz"))
                     .font(.title)
                     .foregroundStyle(SlumberTheme.amber.opacity(0.6))
-                Text("No sleep sessions yet")
+                Text(historyFilter == .all || historyFilter == .sleep ? "No sleep sessions yet" : "No \(historyFilter.label.lowercased()) logs yet")
                     .font(.headline)
                     .foregroundStyle(SlumberTheme.textPrimary)
-                Text("Tap Start Sleep above to log your first session.")
+                Text(historyFilter == .all || historyFilter == .sleep
+                     ? "Tap Start Sleep above to log your first session."
+                     : "Use the quick controls above to log one in a tap.")
                     .font(.subheadline)
                     .foregroundStyle(SlumberTheme.textSecondary)
                     .multilineTextAlignment(.center)
@@ -485,16 +697,17 @@ struct ContentView: View {
             )
             .slumberListRow(insets: EdgeInsets(top: 5, leading: 16, bottom: 32, trailing: 16))
         } else {
-            ForEach(sleepEvents) { event in
-                let isLast = event.id == sleepEvents.last?.id
+            ForEach(eventsToDisplay) { event in
+                let isLast = event.id == eventsToDisplay.last?.id
                 let babyIndex = babies.firstIndex(where: { $0.id == event.baby?.id })
                 Button {
                     selectedEvent = event
                 } label: {
-                    SleepHistoryRow(
+                    EventHistoryRow(
                         event: event,
                         babyIndex: babyIndex,
-                        showBabyTag: isMultiBaby
+                        showBabyTag: isMultiBaby,
+                        volumeUnit: volumeUnit
                     )
                 }
                 .buttonStyle(.plain)
@@ -504,7 +717,7 @@ struct ContentView: View {
                 .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                     Button(role: .destructive) {
                         Task {
-                            await deleteSleep(event)
+                            await deleteEvent(event)
                         }
                     } label: {
                         Label("Delete", systemImage: "trash")
@@ -547,15 +760,102 @@ struct ContentView: View {
         }
     }
 
-    private func deleteSleep(_ event: TrackingEvent) async {
+    private func logDiaper(_ kind: DiaperKind, for baby: Baby) {
         do {
-            try await TrackingManager.shared.deleteEvent(event)
-            WidgetCenter.shared.reloadAllTimelines()
-            ControlCenter.shared.reloadAllControls()
+            _ = try TrackingManager.shared.logDiaper(kind: kind, for: baby.id)
             lastRefreshDate = Date()
         } catch {
             errorMessage = error.localizedDescription
         }
+    }
+
+    private func togglePump(for baby: Baby) async {
+        do {
+            let hadActivePump = events(ofType: .pump, for: baby).contains { $0.isActive }
+            let event = try await TrackingManager.shared.toggleEvent(type: .pump, for: baby.id)
+            if hadActivePump {
+                withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) {
+                    pumpLeftDraftByBabyID[baby.id] = BabyProfileStore.lastPumpLeftMl
+                    pumpRightDraftByBabyID[baby.id] = BabyProfileStore.lastPumpRightMl
+                    pendingPumpEventByBabyID[baby.id] = event
+                }
+            } else {
+                pendingPumpEventByBabyID.removeValue(forKey: baby.id)
+            }
+            lastRefreshDate = Date()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    private func savePendingPumpVolume(for baby: Baby) {
+        guard let event = pendingPumpEventByBabyID[baby.id] else { return }
+        let left = pumpLeftDraftByBabyID[baby.id] ?? BabyProfileStore.lastPumpLeftMl
+        let right = pumpRightDraftByBabyID[baby.id] ?? BabyProfileStore.lastPumpRightMl
+        do {
+            try TrackingManager.shared.updatePumpVolumes(event, leftMl: left, rightMl: right)
+            withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) {
+                _ = pendingPumpEventByBabyID.removeValue(forKey: baby.id)
+            }
+            lastRefreshDate = Date()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    private func skipPendingPumpVolume(for baby: Baby) {
+        withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) {
+            _ = pendingPumpEventByBabyID.removeValue(forKey: baby.id)
+        }
+    }
+
+    private func deleteEvent(_ event: TrackingEvent) async {
+        do {
+            if let babyID = event.baby?.id, pendingPumpEventByBabyID[babyID]?.id == event.id {
+                pendingPumpEventByBabyID.removeValue(forKey: babyID)
+            }
+            let wasSleep = event.type == .sleep
+            try await TrackingManager.shared.deleteEvent(event)
+            if wasSleep {
+                WidgetCenter.shared.reloadAllTimelines()
+                ControlCenter.shared.reloadAllControls()
+            }
+            lastRefreshDate = Date()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    private func todayDiaperCounts(
+        for events: [TrackingEvent],
+        at referenceDate: Date
+    ) -> (wet: Int, dirty: Int) {
+        let calendar = Calendar.current
+        var wet = 0
+        var dirty = 0
+        for event in events where calendar.isDate(event.startTime, inSameDayAs: referenceDate) {
+            switch event.diaperKind ?? .wet {
+            case .wet:
+                wet += 1
+            case .dirty:
+                dirty += 1
+            case .both:
+                wet += 1
+                dirty += 1
+            }
+        }
+        return (wet, dirty)
+    }
+
+    private func todayPumpedMl(
+        for events: [TrackingEvent],
+        at referenceDate: Date
+    ) -> Int {
+        let calendar = Calendar.current
+        return events
+            .filter { calendar.isDate($0.startTime, inSameDayAs: referenceDate) }
+            .compactMap(\.pumpTotalMl)
+            .reduce(0, +)
     }
 
     private func refreshExternalChanges() async {
@@ -599,10 +899,23 @@ private struct BabyHeroCard: View {
     let fallbackIndex: Int
     let isMultiBaby: Bool
     let events: [TrackingEvent]
+    let diaperEvents: [TrackingEvent]
+    let pumpEvents: [TrackingEvent]
+    let pendingPumpEvent: TrackingEvent?
+    @Binding var pumpLeftDraft: Int
+    @Binding var pumpRightDraft: Int
+    let volumeUnit: VolumeUnit
     let isToggling: Bool
     let onToggleSleep: () -> Void
     let onTogglePause: () -> Void
+    let onLogDiaper: (DiaperKind) -> Void
+    let onTogglePump: () -> Void
+    let onSavePumpVolume: () -> Void
+    let onSkipPumpVolume: () -> Void
     let onOpenProfile: () -> Void
+
+    @State private var flashedDiaperKind: DiaperKind?
+    @State private var diaperHapticTrigger = 0
 
     private var accent: BabyColor {
         baby.accentColor
@@ -614,6 +927,22 @@ private struct BabyHeroCard: View {
 
     private var lastCompletedSleep: TrackingEvent? {
         events.first { !$0.isActive }
+    }
+
+    private var activePump: TrackingEvent? {
+        pumpEvents.first { $0.isActive }
+    }
+
+    private var lastCompletedPump: TrackingEvent? {
+        pumpEvents.first { !$0.isActive }
+    }
+
+    private var lastDiaper: TrackingEvent? {
+        diaperEvents.first
+    }
+
+    private var shouldShowQuickTrackers: Bool {
+        baby.hasQuickTrackers || activePump != nil || pendingPumpEvent != nil
     }
 
     private var statusIcon: String {
@@ -637,6 +966,10 @@ private struct BabyHeroCard: View {
             }
 
             actionButtons
+
+            if shouldShowQuickTrackers {
+                quickTrackersSection
+            }
         }
         .padding(isMultiBaby ? 16 : 20)
         .background(
@@ -889,6 +1222,241 @@ private struct BabyHeroCard: View {
             .sensoryFeedback(.impact(weight: .medium), trigger: activeSleep?.id)
         }
     }
+
+    // MARK: - Opt-In Quick Trackers (Option A: Inside BabyHeroCard)
+
+    private var quickTrackersSection: some View {
+        TimelineView(.periodic(from: .now, by: 60)) { context in
+            VStack(alignment: .leading, spacing: 10) {
+                Rectangle()
+                    .fill(Color.white.opacity(0.08))
+                    .frame(height: 1)
+
+                let pumpIsExpanded = pendingPumpEvent != nil || activePump != nil
+                if pumpIsExpanded {
+                    VStack(spacing: 10) {
+                        if let pendingPump = pendingPumpEvent {
+                            let durationLabel = SleepFormatting.formatDuration(max(60, pendingPump.duration()))
+                            PumpBottleInputView(
+                                leftMl: $pumpLeftDraft,
+                                rightMl: $pumpRightDraft,
+                                unit: volumeUnit,
+                                headerTitle: "Pump Output · \(durationLabel)",
+                                onSkip: onSkipPumpVolume,
+                                onSave: onSavePumpVolume
+                            )
+                        } else if let runningPump = activePump {
+                            activePumpBar(runningPump)
+                        }
+
+                        if baby.trackDiapers {
+                            diaperSegmentControl(referenceDate: context.date)
+                        }
+                    }
+                } else if baby.trackDiapers && baby.trackPumping {
+                    HStack(alignment: .bottom, spacing: 8) {
+                        diaperSegmentControl(referenceDate: context.date)
+                            .frame(maxWidth: .infinity)
+
+                        idlePumpPill(referenceDate: context.date, compact: true)
+                            .frame(width: 118)
+                    }
+                } else if baby.trackDiapers {
+                    diaperSegmentControl(referenceDate: context.date)
+                } else if baby.trackPumping {
+                    idlePumpPill(referenceDate: context.date, compact: false)
+                }
+            }
+        }
+    }
+
+    private func diaperSegmentControl(referenceDate: Date) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            HStack {
+                Text("Diaper")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(SlumberTheme.textSecondary)
+
+                Spacer(minLength: 4)
+
+                if let lastDiaper {
+                    Text(relativeAgoText(from: lastDiaper.startTime, to: referenceDate))
+                        .font(.caption2)
+                        .foregroundStyle(SlumberTheme.textSecondary.opacity(0.85))
+                        .lineLimit(1)
+                }
+            }
+            .padding(.horizontal, 2)
+
+            HStack(spacing: 0) {
+                ForEach(Array(DiaperKind.allCases.enumerated()), id: \.element.id) { index, kind in
+                    let isFlashed = flashedDiaperKind == kind
+                    Button {
+                        handleDiaperTap(kind)
+                    } label: {
+                        HStack(spacing: 5) {
+                            if isFlashed {
+                                Image(systemName: "checkmark")
+                                    .font(.caption.weight(.bold))
+                                    .foregroundStyle(QuickTrackerPalette.success)
+                            } else {
+                                DiaperIconView(kind: kind, size: 12)
+                                Text(kind.label)
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(SlumberTheme.textPrimary)
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.85)
+                            }
+                        }
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 38)
+                        .background(isFlashed ? QuickTrackerPalette.success.opacity(0.22) : Color.clear)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+
+                    if index < DiaperKind.allCases.count - 1 {
+                        Rectangle()
+                            .fill(Color.white.opacity(0.08))
+                            .frame(width: 1, height: 22)
+                    }
+                }
+            }
+            .background(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(SlumberTheme.elevatedControl)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(Color.white.opacity(0.09), lineWidth: 1)
+            )
+            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .sensoryFeedback(.impact(weight: .light), trigger: diaperHapticTrigger)
+        }
+    }
+
+    private func handleDiaperTap(_ kind: DiaperKind) {
+        diaperHapticTrigger += 1
+        onLogDiaper(kind)
+        withAnimation(.easeInOut(duration: 0.14)) {
+            flashedDiaperKind = kind
+        }
+        Task {
+            try? await Task.sleep(for: .milliseconds(650))
+            await MainActor.run {
+                if flashedDiaperKind == kind {
+                    withAnimation(.easeInOut(duration: 0.18)) {
+                        flashedDiaperKind = nil
+                    }
+                }
+            }
+        }
+    }
+
+    private func idlePumpPill(referenceDate: Date, compact: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            HStack {
+                Text("Pump")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(SlumberTheme.textSecondary)
+
+                Spacer(minLength: 4)
+
+                if let lastPump = lastCompletedPump {
+                    let ago = relativeAgoText(from: lastPump.endTime ?? lastPump.startTime, to: referenceDate)
+                    let suffix: String = if !compact, let total = lastPump.pumpTotalMl {
+                        "\(ago) · \(volumeUnit.format(ml: total))"
+                    } else {
+                        ago
+                    }
+                    Text(suffix)
+                        .font(.caption2)
+                        .foregroundStyle(SlumberTheme.textSecondary.opacity(0.85))
+                        .lineLimit(1)
+                }
+            }
+            .padding(.horizontal, 2)
+
+            Button(action: onTogglePump) {
+                HStack(spacing: 6) {
+                    Image(systemName: "waterbottle.fill")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(QuickTrackerPalette.pump)
+
+                    Text(compact ? "Pump" : "Start Pump")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(SlumberTheme.textPrimary)
+                        .lineLimit(1)
+                }
+                .frame(maxWidth: .infinity)
+                .frame(height: 38)
+                .background(
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill(SlumberTheme.elevatedControl)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .strokeBorder(Color.white.opacity(0.09), lineWidth: 1)
+                )
+            }
+            .buttonStyle(.plain)
+            .sensoryFeedback(.impact(weight: .light), trigger: activePump?.id)
+        }
+    }
+
+    private func activePumpBar(_ pump: TrackingEvent) -> some View {
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+            HStack(spacing: 10) {
+                Image(systemName: "waterbottle.fill")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(QuickTrackerPalette.pump)
+
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Pumping")
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(QuickTrackerPalette.pump)
+
+                    Text(SleepFormatting.formatLiveTimer(duration: pump.duration(at: context.date)))
+                        .font(.subheadline.weight(.bold))
+                        .monospacedDigit()
+                        .foregroundStyle(SlumberTheme.textPrimary)
+                }
+
+                Spacer()
+
+                Button(action: onTogglePump) {
+                    Text("Stop")
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(Color(hex: 0x19080E))
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 8)
+                        .background(
+                            Capsule(style: .continuous)
+                                .fill(QuickTrackerPalette.pump)
+                        )
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
+            .background(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(QuickTrackerPalette.pump.opacity(0.12))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .strokeBorder(QuickTrackerPalette.pump.opacity(0.36), lineWidth: 1)
+            )
+        }
+    }
+
+    private func relativeAgoText(from date: Date, to now: Date) -> String {
+        let elapsed = max(0, now.timeIntervalSince(date))
+        if elapsed < 60 {
+            return "Just now"
+        }
+        return "\(SleepFormatting.formatDuration(elapsed)) ago"
+    }
 }
 
 // MARK: - Prediction Copy Helpers
@@ -936,10 +1504,11 @@ private enum SleepPredictionCopy {
 
 // MARK: - History Row
 
-private struct SleepHistoryRow: View {
+private struct EventHistoryRow: View {
     let event: TrackingEvent
     let babyIndex: Int?
     let showBabyTag: Bool
+    let volumeUnit: VolumeUnit
 
     private var accent: BabyColor {
         event.baby?.accentColor ?? .amber
@@ -947,30 +1516,25 @@ private struct SleepHistoryRow: View {
 
     var body: some View {
         HStack(spacing: 14) {
-            ZStack {
-                Circle()
-                    .fill(accent.tint)
-                    .frame(width: 42, height: 42)
-                Image(systemName: event.isPaused ? "pause.circle.fill" : (event.isActive ? "moon.zzz.fill" : "moon.fill"))
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(accent.color)
-            }
+            leadingBadge
 
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 6) {
-                    Text(timeRangeText)
+                    Text(primaryTitle)
                         .font(.body.weight(.semibold))
                         .foregroundStyle(SlumberTheme.textPrimary)
+                        .lineLimit(1)
 
                     if event.isActive {
+                        let badgeColor = event.type == .pump ? QuickTrackerPalette.pump : accent.color
                         Text(event.isPaused ? "PAUSED" : "LIVE")
                             .font(.caption2.weight(.bold))
-                            .foregroundStyle(accent.color)
+                            .foregroundStyle(badgeColor)
                             .padding(.horizontal, 6)
                             .padding(.vertical, 2)
                             .background(
                                 Capsule()
-                                    .fill(accent.tint)
+                                    .fill(badgeColor.opacity(0.16))
                             )
                     }
                 }
@@ -991,19 +1555,20 @@ private struct SleepHistoryRow: View {
                             .foregroundStyle(SlumberTheme.textSecondary)
                     }
 
-                    Text(SleepFormatting.relativeDayLabel(for: event.startTime))
+                    Text(subtitleText)
                         .font(.caption)
                         .foregroundStyle(SlumberTheme.textSecondary)
+                        .lineLimit(1)
                 }
             }
 
-            Spacer()
+            Spacer(minLength: 8)
 
             HStack(spacing: 6) {
-                Text(durationText)
+                Text(trailingText)
                     .font(.subheadline.weight(.semibold))
                     .monospacedDigit()
-                    .foregroundStyle(event.isActive ? accent.color : SlumberTheme.textPrimary)
+                    .foregroundStyle(trailingColor)
 
                 Image(systemName: "chevron.right")
                     .font(.caption.weight(.semibold))
@@ -1019,23 +1584,102 @@ private struct SleepHistoryRow: View {
         .overlay(
             RoundedRectangle(cornerRadius: 18, style: .continuous)
                 .strokeBorder(
-                    event.isActive ? accent.border : SlumberTheme.cardBorder,
+                    event.isActive
+                        ? (event.type == .pump ? QuickTrackerPalette.pump.opacity(0.35) : accent.border)
+                        : SlumberTheme.cardBorder,
                     lineWidth: 1
                 )
         )
     }
 
-    private var timeRangeText: String {
-        let start = event.startTime.formatted(date: .omitted, time: .shortened)
-        if let endTime = event.endTime {
-            let end = endTime.formatted(date: .omitted, time: .shortened)
-            return "\(start) – \(end)"
+    @ViewBuilder
+    private var leadingBadge: some View {
+        switch event.type {
+        case .sleep:
+            ZStack {
+                Circle()
+                    .fill(accent.tint)
+                    .frame(width: 42, height: 42)
+                Image(systemName: event.isPaused ? "pause.circle.fill" : (event.isActive ? "moon.zzz.fill" : "moon.fill"))
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(accent.color)
+            }
+
+        case .diaper:
+            DiaperHistoryBadge(kind: event.diaperKind ?? .wet)
+                .frame(width: 42, height: 42)
+
+        case .pump:
+            ZStack {
+                Circle()
+                    .fill(QuickTrackerPalette.pump.opacity(0.15))
+                    .frame(width: 42, height: 42)
+                Image(systemName: "waterbottle.fill")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(QuickTrackerPalette.pump)
+            }
         }
-        return event.isPaused ? "\(start) – Paused" : "\(start) – Ongoing"
     }
 
-    private var durationText: String {
-        SleepFormatting.formatDuration(event.duration())
+    private var primaryTitle: String {
+        switch event.type {
+        case .sleep:
+            let start = event.startTime.formatted(date: .omitted, time: .shortened)
+            if let endTime = event.endTime {
+                let end = endTime.formatted(date: .omitted, time: .shortened)
+                return "\(start) – \(end)"
+            }
+            return event.isPaused ? "\(start) – Paused" : "\(start) – Ongoing"
+
+        case .diaper:
+            return (event.diaperKind ?? .wet).historyTitle
+
+        case .pump:
+            if event.isActive {
+                return "Pumping"
+            }
+            if let total = event.pumpTotalMl, total > 0 {
+                return "Pumped \(volumeUnit.format(ml: total))"
+            }
+            return "Pumping Session"
+        }
+    }
+
+    private var subtitleText: String {
+        let day = SleepFormatting.relativeDayLabel(for: event.startTime)
+        let time = event.startTime.formatted(date: .omitted, time: .shortened)
+
+        switch event.type {
+        case .sleep:
+            return day
+
+        case .diaper:
+            return "\(day) · \(time)"
+
+        case .pump:
+            if let left = event.pumpLeftMl, let right = event.pumpRightMl, left + right > 0 {
+                return "\(day) · \(time) · L \(volumeUnit.formatValue(ml: left)) · R \(volumeUnit.formatValue(ml: right))"
+            }
+            return "\(day) · \(time)"
+        }
+    }
+
+    private var trailingText: String {
+        switch event.type {
+        case .sleep:
+            return SleepFormatting.formatDuration(event.duration())
+        case .diaper:
+            return (event.diaperKind ?? .wet).label
+        case .pump:
+            return SleepFormatting.formatDuration(event.duration())
+        }
+    }
+
+    private var trailingColor: Color {
+        if event.isActive {
+            return event.type == .pump ? QuickTrackerPalette.pump : accent.color
+        }
+        return event.type == .diaper ? SlumberTheme.textSecondary : SlumberTheme.textPrimary
     }
 }
 

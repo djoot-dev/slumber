@@ -55,6 +55,59 @@ final class TrackingEvent {
         startTime.addingTimeInterval(totalPausedDuration)
     }
 
+    // MARK: - Typed Metadata Helpers
+
+    enum MetadataKey {
+        static let diaperKind = "diaperKind"
+        static let pumpLeftMl = "pumpLeftMl"
+        static let pumpRightMl = "pumpRightMl"
+    }
+
+    var diaperKind: DiaperKind? {
+        get {
+            guard let raw = metadata[MetadataKey.diaperKind] else { return nil }
+            return DiaperKind(rawValue: raw)
+        }
+        set {
+            if let newValue {
+                metadata[MetadataKey.diaperKind] = newValue.rawValue
+            } else {
+                metadata.removeValue(forKey: MetadataKey.diaperKind)
+            }
+        }
+    }
+
+    var pumpLeftMl: Int? {
+        get {
+            metadata[MetadataKey.pumpLeftMl].flatMap(Int.init)
+        }
+        set {
+            if let newValue {
+                metadata[MetadataKey.pumpLeftMl] = String(max(0, newValue))
+            } else {
+                metadata.removeValue(forKey: MetadataKey.pumpLeftMl)
+            }
+        }
+    }
+
+    var pumpRightMl: Int? {
+        get {
+            metadata[MetadataKey.pumpRightMl].flatMap(Int.init)
+        }
+        set {
+            if let newValue {
+                metadata[MetadataKey.pumpRightMl] = String(max(0, newValue))
+            } else {
+                metadata.removeValue(forKey: MetadataKey.pumpRightMl)
+            }
+        }
+    }
+
+    var pumpTotalMl: Int? {
+        guard pumpLeftMl != nil || pumpRightMl != nil else { return nil }
+        return (pumpLeftMl ?? 0) + (pumpRightMl ?? 0)
+    }
+
     init(
         id: UUID = UUID(),
         type: EventType,

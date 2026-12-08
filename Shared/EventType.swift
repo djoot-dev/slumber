@@ -2,14 +2,86 @@ import Foundation
 
 /// Represents the category of a tracked baby event.
 ///
-/// Backed by `String` and conforming to `Codable` for SwiftData persistence
-/// and extensibility when new tracking types (e.g. `.feed`, `.diaper`) are added.
+/// Backed by `String` and conforming to `Codable` for SwiftData persistence.
 enum EventType: String, Codable, CaseIterable, Identifiable, Sendable {
     case sleep
-
-    // Future event types:
-    // case feed
-    // case diaper
+    case diaper
+    case pump
 
     var id: String { rawValue }
+}
+
+/// Classification for a logged diaper change.
+enum DiaperKind: String, CaseIterable, Codable, Identifiable, Sendable {
+    case wet
+    case dirty
+    case both
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .wet: "Wet"
+        case .dirty: "Dirty"
+        case .both: "Both"
+        }
+    }
+
+    var historyTitle: String {
+        switch self {
+        case .wet: "Wet Diaper"
+        case .dirty: "Dirty Diaper"
+        case .both: "Wet & Dirty"
+        }
+    }
+}
+
+/// Preferred display unit for pumping volumes. Volumes are always stored canonically in milliliters.
+enum VolumeUnit: String, CaseIterable, Codable, Identifiable, Sendable {
+    case ml
+    case oz
+
+    var id: String { rawValue }
+
+    var label: String { rawValue }
+
+    static let maxPerSideMl: Int = 200
+    private static let mlPerOz: Double = 29.5735
+
+    static var defaultForLocale: VolumeUnit {
+        Locale.current.measurementSystem == .metric ? .ml : .oz
+    }
+
+    /// Snaps a raw milliliter value to clean increments (`5 ml` or `0.5 oz`) within `0...maxPerSideMl`.
+    func snap(rawMl: Double) -> Int {
+        let clamped = max(0, min(Double(Self.maxPerSideMl), rawMl))
+        switch self {
+        case .ml:
+            return Int((clamped / 5.0).rounded()) * 5
+        case .oz:
+            let halfOzSteps = (clamped / Self.mlPerOz * 2.0).rounded()
+            let snapped = Int((halfOzSteps / 2.0 * Self.mlPerOz).rounded())
+            return max(0, min(Self.maxPerSideMl, snapped))
+        }
+    }
+
+    /// Formats a milliliter value with unit (e.g. `"60 ml"` or `"2.5 oz"`).
+    func format(ml: Int) -> String {
+        "\(formatValue(ml: ml)) \(label)"
+    }
+
+    /// Formats a milliliter value without unit (e.g. `"60"` or `"2.5"`).
+    func formatValue(ml: Int) -> String {
+        let clamped = max(0, ml)
+        switch self {
+        case .ml:
+            return "\(clamped)"
+        case .oz:
+            let oz = (Double(clamped) / Self.mlPerOz * 2.0).rounded() / 2.0
+            if oz.truncatingRemainder(dividingBy: 1) == 0 {
+                return "\(Int(oz))"
+            }
+            return String(format: "%.1f", oz)
+        }
+    }
 }

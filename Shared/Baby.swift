@@ -63,6 +63,8 @@ final class Baby {
     var colorToken: String = BabyColor.amber.rawValue
     var sortOrder: Int = 0
     var createdAt: Date = Date()
+    var trackDiapers: Bool = false
+    var trackPumping: Bool = false
 
     @Relationship(deleteRule: .cascade, inverse: \TrackingEvent.baby)
     var events: [TrackingEvent]? = []
@@ -107,6 +109,10 @@ final class Baby {
         BabyColor.from(token: colorToken)
     }
 
+    var hasQuickTrackers: Bool {
+        trackDiapers || trackPumping
+    }
+
     func displayName(fallbackIndex: Int? = nil) -> String {
         if hasName {
             return trimmedName
@@ -124,6 +130,8 @@ final class Baby {
         colorToken: String = BabyColor.amber.rawValue,
         sortOrder: Int = 0,
         createdAt: Date = Date(),
+        trackDiapers: Bool = false,
+        trackPumping: Bool = false,
         cloudZoneName: String? = nil,
         cloudZoneOwnerName: String? = nil,
         isSharedWithOthers: Bool = false,
@@ -138,6 +146,8 @@ final class Baby {
         self.colorToken = colorToken
         self.sortOrder = sortOrder
         self.createdAt = createdAt
+        self.trackDiapers = trackDiapers
+        self.trackPumping = trackPumping
         self.cloudZoneName = cloudZoneName ?? "baby-\(id.uuidString)"
         self.cloudZoneOwnerName = cloudZoneOwnerName
         self.isSharedWithOthers = isSharedWithOthers

@@ -139,7 +139,13 @@ final class TrackingManager {
 
     /// Creates and persists a new `Baby`.
     @discardableResult
-    func addBaby(name: String, birthDate: Date?, color: BabyColor) throws -> Baby {
+    func addBaby(
+        name: String,
+        birthDate: Date?,
+        color: BabyColor,
+        trackDiapers: Bool = false,
+        trackPumping: Bool = false
+    ) throws -> Baby {
         let existing = try fetchBabies()
         let nextOrder = (existing.map(\.sortOrder).max() ?? -1) + 1
         let now = Date()
@@ -149,6 +155,8 @@ final class TrackingManager {
             colorToken: color.rawValue,
             sortOrder: nextOrder,
             createdAt: now,
+            trackDiapers: trackDiapers,
+            trackPumping: trackPumping,
             updatedAt: now,
             needsCloudSync: true
         )
@@ -159,10 +167,23 @@ final class TrackingManager {
     }
 
     /// Updates an existing `Baby`'s profile fields.
-    func updateBaby(_ baby: Baby, name: String, birthDate: Date?, color: BabyColor) throws {
+    func updateBaby(
+        _ baby: Baby,
+        name: String,
+        birthDate: Date?,
+        color: BabyColor,
+        trackDiapers: Bool? = nil,
+        trackPumping: Bool? = nil
+    ) throws {
         baby.name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         baby.birthDate = birthDate
         baby.colorToken = color.rawValue
+        if let trackDiapers {
+            baby.trackDiapers = trackDiapers
+        }
+        if let trackPumping {
+            baby.trackPumping = trackPumping
+        }
         baby.updatedAt = Date()
         baby.needsCloudSync = true
         try modelContext.save()
@@ -302,10 +323,49 @@ final class TrackingManager {
         return Array(allEvents.filter { $0.baby?.id == babyID }.prefix(limit))
     }
 
-    /// Updates the start and optional end times of an existing event and persists the change.
-    func updateEvent(_ event: TrackingEvent, startTime: Date, endTime: Date?) async throws {
+    /// Logs an instant diaper event for `babyID` (or the primary baby).
+    @discardableResult
+    func logDiaper(kind: DiaperKind, for babyID: UUID? = nil, at date: Date = Date()) throws -> TrackingEvent {
+        let targetBaby = try resolveBaby(id: babyID)
+        let event = TrackingEvent(
+            type: .diaper,
+            startTime: date,
+            endTime: date,
+            metadata: [TrackingEvent.MetadataKey.diaperKind: kind.rawValue],
+            baby: targetBaby,
+            updatedAt: date,
+            needsCloudSync: true
+        )
+        modelContext.insert(event)
+        try modelContext.save()
+        NotificationCenter.default.post(name: .slumberLocalDataDidChange, object: nil)
+        return event
+    }
+
+    /// Saves Left/Right pumping output (in milliliters) on a completed pump event and remembers the values as defaults.
+    func updatePumpVolumes(_ event: TrackingEvent, leftMl: Int, rightMl: Int) throws {
+        event.pumpLeftMl = leftMl
+        event.pumpRightMl = rightMl
+        event.updatedAt = Date()
+        event.needsCloudSync = true
+        BabyProfileStore.lastPumpLeftMl = leftMl
+        BabyProfileStore.lastPumpRightMl = rightMl
+        try modelContext.save()
+        NotificationCenter.default.post(name: .slumberLocalDataDidChange, object: nil)
+    }
+
+    /// Updates the start and optional end times (and optional metadata) of an existing event and persists the change.
+    func updateEvent(
+        _ event: TrackingEvent,
+        startTime: Date,
+        endTime: Date?,
+        metadata: [String: String]? = nil
+    ) async throws {
         event.startTime = startTime
         event.endTime = endTime
+        if let metadata {
+            event.metadata = metadata
+        }
         if let endTime {
             if let pausedAt = event.pausedAt {
                 event.totalPausedDuration += max(0, endTime.timeIntervalSince(pausedAt))

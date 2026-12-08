@@ -17,6 +17,10 @@ struct EditEventSheet: View {
     @State private var selectedBabyID: UUID?
     @State private var startTime: Date
     @State private var endTime: Date?
+    @State private var diaperKind: DiaperKind
+    @State private var pumpLeftMl: Int
+    @State private var pumpRightMl: Int
+    @State private var volumeUnit: VolumeUnit = BabyProfileStore.volumeUnit
     @State private var isProcessing = false
     @State private var showDeleteConfirmation = false
     @State private var errorMessage: String?
@@ -28,9 +32,37 @@ struct EditEventSheet: View {
         _selectedBabyID = State(initialValue: event.baby?.id)
         _startTime = State(initialValue: event.startTime)
         _endTime = State(initialValue: event.endTime)
+        _diaperKind = State(initialValue: event.diaperKind ?? .wet)
+        _pumpLeftMl = State(initialValue: event.pumpLeftMl ?? 0)
+        _pumpRightMl = State(initialValue: event.pumpRightMl ?? 0)
+    }
+
+    private var accentColor: Color {
+        switch event.type {
+        case .sleep: SlumberTheme.amber
+        case .diaper: QuickTrackerPalette.wet
+        case .pump: QuickTrackerPalette.pump
+        }
+    }
+
+    private var sheetTitle: String {
+        switch event.type {
+        case .sleep: "Edit Sleep"
+        case .diaper: "Edit Diaper"
+        case .pump: "Edit Pump"
+        }
+    }
+
+    private var deleteTitle: String {
+        switch event.type {
+        case .sleep: "Delete Sleep Session"
+        case .diaper: "Delete Diaper Log"
+        case .pump: "Delete Pump Session"
+        }
     }
 
     private var isValidRange: Bool {
+        if event.type == .diaper { return true }
         guard let endTime else { return true }
         return endTime >= startTime
     }
@@ -49,12 +81,22 @@ struct EditEventSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 18) {
-                    durationBanner
+                    if event.type != .diaper {
+                        durationBanner
+                    }
                     if babies.count > 1 {
                         babyPickerCard
                     }
+                    if event.type == .diaper {
+                        diaperKindCard
+                    }
+                    if event.type == .pump {
+                        pumpOutputCard
+                    }
                     startTimeCard
-                    endTimeCard
+                    if event.type != .diaper {
+                        endTimeCard
+                    }
                     deleteButton
                 }
                 .padding(.horizontal, 16)
@@ -62,7 +104,7 @@ struct EditEventSheet: View {
                 .padding(.bottom, 32)
             }
             .background(SlumberTheme.background.ignoresSafeArea())
-            .navigationTitle("Edit Sleep")
+            .navigationTitle(sheetTitle)
             .navigationBarTitleDisplayMode(.inline)
             .toolbarColorScheme(.dark, for: .navigationBar)
             .toolbar {
@@ -80,23 +122,23 @@ struct EditEventSheet: View {
                         }
                     }
                     .fontWeight(.semibold)
-                    .foregroundStyle(isValidRange ? SlumberTheme.amber : SlumberTheme.textSecondary)
+                    .foregroundStyle(isValidRange ? accentColor : SlumberTheme.textSecondary)
                     .disabled(!isValidRange || isProcessing)
                 }
             }
             .confirmationDialog(
-                "Delete Sleep Session?",
+                "\(deleteTitle)?",
                 isPresented: $showDeleteConfirmation,
                 titleVisibility: .visible
             ) {
-                Button("Delete Session", role: .destructive) {
+                Button(deleteTitle, role: .destructive) {
                     Task {
                         await deleteSession()
                     }
                 }
                 Button("Cancel", role: .cancel) {}
             } message: {
-                Text("This sleep session will be permanently removed.")
+                Text("This entry will be permanently removed.")
             }
             .alert("Unable to Save", isPresented: Binding(
                 get: { errorMessage != nil },
@@ -156,6 +198,82 @@ struct EditEventSheet: View {
         )
     }
 
+    private var diaperKindCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Diaper Type")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(SlumberTheme.textSecondary)
+
+            HStack(spacing: 8) {
+                ForEach(DiaperKind.allCases) { kind in
+                    let isSelected = diaperKind == kind
+                    Button {
+                        diaperKind = kind
+                    } label: {
+                        HStack(spacing: 6) {
+                            DiaperIconView(kind: kind, size: 13)
+                            Text(kind.label)
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(SlumberTheme.textPrimary)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 44)
+                        .background(
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .fill(isSelected ? QuickTrackerPalette.wet.opacity(0.20) : SlumberTheme.elevatedControl)
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .strokeBorder(isSelected ? QuickTrackerPalette.wet.opacity(0.55) : Color.white.opacity(0.08), lineWidth: 1.5)
+                        )
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+        .padding(18)
+        .background(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .fill(SlumberTheme.cardBackground)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .strokeBorder(SlumberTheme.cardBorder, lineWidth: 1)
+        )
+    }
+
+    private var pumpOutputCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Label("Output", systemImage: "waterbottle.fill")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(QuickTrackerPalette.pump)
+
+                Spacer()
+
+                Text("Total \(volumeUnit.format(ml: pumpLeftMl + pumpRightMl))")
+                    .font(.subheadline.weight(.semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(SlumberTheme.textPrimary)
+            }
+
+            PumpBottleInputView(
+                leftMl: $pumpLeftMl,
+                rightMl: $pumpRightMl,
+                unit: volumeUnit
+            )
+        }
+        .padding(18)
+        .background(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .fill(SlumberTheme.cardBackground)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .strokeBorder(SlumberTheme.cardBorder, lineWidth: 1)
+        )
+    }
+
     private var durationBanner: some View {
         HStack {
             VStack(alignment: .leading, spacing: 4) {
@@ -197,9 +315,12 @@ struct EditEventSheet: View {
     private var startTimeCard: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Label("Start Time", systemImage: "moon.fill")
+                Label(
+                    event.type == .diaper ? "Time" : "Start Time",
+                    systemImage: event.type == .diaper ? "clock.fill" : (event.type == .pump ? "waterbottle.fill" : "moon.fill")
+                )
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(SlumberTheme.amber)
+                    .foregroundStyle(accentColor)
 
                 Spacer()
 
@@ -214,12 +335,12 @@ struct EditEventSheet: View {
             }
 
             DatePicker(
-                "Adjust Start",
+                event.type == .diaper ? "Adjust Time" : "Adjust Start",
                 selection: $startTime,
                 displayedComponents: [.date, .hourAndMinute]
             )
             .datePickerStyle(.compact)
-            .tint(SlumberTheme.amber)
+            .tint(accentColor)
             .foregroundStyle(SlumberTheme.textSecondary)
         }
         .padding(18)
@@ -344,7 +465,7 @@ struct EditEventSheet: View {
             HStack(spacing: 8) {
                 Image(systemName: "trash.fill")
                     .font(.subheadline.weight(.semibold))
-                Text("Delete Sleep Session")
+                Text(deleteTitle)
                     .font(.body.weight(.semibold))
             }
             .foregroundStyle(SlumberTheme.destructive)
@@ -368,7 +489,7 @@ struct EditEventSheet: View {
 
     private func adjustStartTime(byMinutes minutes: Int) {
         let candidate = startTime.addingTimeInterval(TimeInterval(minutes * 60))
-        if let endTime, candidate > endTime {
+        if event.type != .diaper, let endTime, candidate > endTime {
             startTime = endTime
         } else {
             startTime = candidate
@@ -392,13 +513,38 @@ struct EditEventSheet: View {
                event.baby?.id != targetBaby.id {
                 event.baby = targetBaby
             }
+
+            var updatedMetadata = event.metadata
+            let resolvedEndTime: Date?
+            switch event.type {
+            case .sleep:
+                resolvedEndTime = endTime
+            case .diaper:
+                updatedMetadata[TrackingEvent.MetadataKey.diaperKind] = diaperKind.rawValue
+                resolvedEndTime = startTime
+            case .pump:
+                if pumpLeftMl > 0 || pumpRightMl > 0 {
+                    updatedMetadata[TrackingEvent.MetadataKey.pumpLeftMl] = String(pumpLeftMl)
+                    updatedMetadata[TrackingEvent.MetadataKey.pumpRightMl] = String(pumpRightMl)
+                    BabyProfileStore.lastPumpLeftMl = pumpLeftMl
+                    BabyProfileStore.lastPumpRightMl = pumpRightMl
+                } else {
+                    updatedMetadata.removeValue(forKey: TrackingEvent.MetadataKey.pumpLeftMl)
+                    updatedMetadata.removeValue(forKey: TrackingEvent.MetadataKey.pumpRightMl)
+                }
+                resolvedEndTime = endTime
+            }
+
             try await TrackingManager.shared.updateEvent(
                 event,
                 startTime: startTime,
-                endTime: endTime
+                endTime: resolvedEndTime,
+                metadata: updatedMetadata
             )
-            WidgetCenter.shared.reloadAllTimelines()
-            ControlCenter.shared.reloadAllControls()
+            if event.type == .sleep {
+                WidgetCenter.shared.reloadAllTimelines()
+                ControlCenter.shared.reloadAllControls()
+            }
             dismiss()
         } catch {
             errorMessage = error.localizedDescription
