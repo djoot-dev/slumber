@@ -55,12 +55,13 @@ EVERYWHERE ON YOUR iPHONE
 • Control Center Controls: Toggle or pause/resume sleep directly from Control Center.
 • Siri, Spotlight & Action Button: Start or pause sleep hands-free using App Shortcuts.
 
-BUILT FOR TWINS & SIBLINGS
+BUILT FOR TWINS, SIBLINGS & CO-PARENTS
 • Track multiple babies side by side, each with their own profile, birth date, predictions, trends, and night-friendly OLED accent color.
+• Sync privately across your devices with Apple iCloud, and optionally share a baby profile with a co-parent or caregiver via iCloud Sharing.
 
 FREE & 100% PRIVATE BY DESIGN
 • Free with no ads, no subscriptions, and no in-app purchases.
-• No account required. Zero analytics, zero tracking, and zero cloud servers—all sleep data stays strictly on your iPhone.
+• No account required. Zero analytics, zero tracking, and zero developer servers—your sleep data stays on your iPhone and syncs privately through your personal Apple iCloud account.
 ```
 
 ### Keywords *(98 / 100 chars — no spaces after commas, no repeats from Name/Subtitle)*
@@ -84,7 +85,7 @@ newborn,infant,schedule,wake,window,log,timer,twins,widgets,live,activity,routin
 
 Based on a full audit of the codebase (`slumber`, `SlumberWidgets`, `Shared`):
 - **Does your app collect data?** → **No, we do not collect data from this app.**
-- All baby profiles and sleep logs are stored solely on-device via SwiftData and App Group `UserDefaults` (`group.com.djoot-dev.slumber`). There are no network calls, analytics, crash reporters, or ad SDKs.
+- All baby profiles and sleep logs are stored locally on-device via SwiftData and App Group `UserDefaults` (`group.com.djoot-dev.slumber`), and optionally synced/shared privately through the user's own Apple iCloud (CloudKit) account (`iCloud.com.djoot-dev.slumber`). There are no developer servers, third-party APIs, analytics, crash reporters, or ad SDKs.
 - `PrivacyInfo.xcprivacy` has been added to both `slumber/` and `SlumberWidgets/` declaring `NSPrivacyAccessedAPICategoryUserDefaults` (`CA92.1` and `1C8F.1`).
 
 ---
@@ -103,14 +104,62 @@ Based on a full audit of the codebase (`slumber`, `SlumberWidgets`, `Shared`):
 - **Notes for App Review:**
 
 ```text
-slumber. is an offline, on-device baby sleep tracker with no account or network requirements.
+slumber. is a baby sleep tracker that works completely offline on-device with no account or login required, plus optional private Apple iCloud (CloudKit) syncing and invite-only caregiver sharing.
 
 Quick testing guide:
 1. Tap "Start Sleep" on the home screen to begin an active sleep session (and trigger the Lock Screen / Dynamic Island Live Activity).
-2. Tap "Pause" / "Wake Up" to pause or finish a session, or tap any entry under Recent History to edit/delete it.
-3. Tap the Baby Profile pill (top-left) to set a name, OLED-safe color, birth date (for age-based wake-window predictions), or tap "Add Another Baby" to test multi-baby tracking.
-4. Tap the Trends chart button (top-right) to view daily totals and the 24-hour sleep rhythm chart.
+2. Tap "Pause" / "Resume" / "Wake Up" to pause, continue, or finish a session, or tap any entry under Recent History to edit/delete it.
+3. Tap the Baby Profile pill (top-left) to set a name, OLED-safe color, birth date (for age-based wake-window predictions), tap "Add Another Baby" to test multi-baby tracking, or use the iCloud Sharing card (when signed in to iCloud) to invite a caregiver via Apple's native share sheet.
+4. Tap the Trends chart button (top-right) to view 7/14/30-day averages, daily sleep totals, and the 24-hour sleep rhythm chart.
 5. Home Screen/Lock Screen Widgets, Control Center controls (Toggle Sleep / Pause Sleep), and Siri/Shortcuts App Intents ("Start sleep in slumber.") are also included.
+```
+
+### Guideline 2.1 Resolution Center Response (if requested)
+
+If App Review asks for the Guideline 2.1 questionnaire + physical-device screen recording:
+
+- **Screen Recording Checklist (physical iPhone on latest iOS, ~60–90s):**
+  1. Start on the Home Screen and tap the `slumber.` icon to launch the app.
+  2. Tap **Start Sleep** → **Pause** → **Resume** → **Wake Up**.
+  3. Tap a session in **Recent History** to show editing/deleting.
+  4. Tap the **Baby Profile** button (top-left) → set name/color/birth date → show the **iCloud Sharing** card → tap **Add Another Baby** and save to show multi-baby cards.
+  5. Tap the **Trends** chart button (top-right) to show 7D/14D/30D stats, Daily Sleep, and 24-Hour Rhythm.
+  6. *(Optional)* Briefly show the Lock Screen Live Activity or Home Screen Widget.
+
+- **Written Answers (Items 1–7):**
+
+```text
+Hi App Review team,
+
+Thanks for taking a look at slumber. I've attached a screen recording from my iPhone running the latest iOS, and answered each of your questions below:
+
+1. Screen recording
+The attached video starts from launching slumber. on the Home Screen and walks through starting, pausing, resuming, and ending a sleep session, editing a past entry, updating the baby profile (name, color, birth date), adding a second baby, opening the iCloud sharing sheet, and checking the Trends charts.
+The app has no accounts/login, no public user-generated content, and no paid features or subscriptions, so those flows don't apply.
+
+2. Purpose and target audience
+slumber. is a simple baby sleep tracker made for parents and caregivers of newborns, infants, and toddlers (including twins or multiple kids). I built it because most baby trackers are bright, cluttered, or push subscriptions when you're just trying to log a nap at 3 a.m. It uses a dark OLED interface so it won't light up a dark nursery, lets you log sleep with one tap, estimates the next nap or bedtime from the baby's age and recent sleep history, and shows daily totals and a 24-hour sleep rhythm chart. It also includes Live Activities, Widgets, Control Center controls, and Siri/App Shortcuts.
+
+3. Setup and how to access main features
+No account, login credentials, or sample files are needed. Everything works right after opening the app:
+- Home screen: Tap "Start Sleep" to start a session (this also starts the Live Activity). Tap "Pause", "Resume", or "Wake Up" to update or finish it. Tap any row under Recent History to edit or delete it.
+- Baby profile & sharing: Tap the baby profile button in the top-left corner to set a name, accent color, and birth date (for age-based predictions), add another baby, or share a baby's log with a partner/caregiver via iCloud (when signed into iCloud).
+- Trends: Tap the chart icon in the top-right corner for 7-, 14-, and 30-day averages, daily sleep bars, and the 24-hour rhythm chart.
+- Widgets, Control Center & Shortcuts: You can add the slumber. widget to the Home/Lock Screen, add the Toggle/Pause Sleep controls in Control Center, or run the shortcuts via Siri/Spotlight.
+
+4. External services and platforms
+There are no third-party servers, APIs, analytics, ad SDKs, AI services, or payment processors. The only service used is Apple's iCloud (CloudKit) for optional syncing across a user's own devices and private invite-only sharing with a co-parent or caregiver. Everything else runs locally on the device using SwiftData.
+
+5. Regional differences
+None. The app works the same in all regions.
+
+6. Regulated industry or third-party material
+None. slumber. is just a personal sleep log and wake-window estimator for parents, not a medical app or medical device, and it doesn't connect to any medical hardware or provide medical advice. All code and assets are my own.
+
+7. In-App Purchases
+None. The app is completely free with no In-App Purchases or subscriptions.
+
+Let me know if you need anything else!
 ```
 
 ---
@@ -145,16 +194,11 @@ Upload these 5 opaque RGB PNGs (`1320 × 2868`, no alpha channel) in order under
 
 ---
 
-## 8. Future Baby Sharing (iCloud / `CKShare`) Readiness
+## 8. iCloud Sync & Caregiver Sharing (CloudKit / `CKShare`)
 
-To avoid painful migrations when adding multi-caregiver baby sharing later:
-- **Already done in v1.0:**
-  - `Baby` and `TrackingEvent` satisfy Apple's CloudKit schema rules (inline default values on every non-optional attribute, optional to-many `Baby.events: [TrackingEvent]?`, explicit inverse relationships, and no `@Attribute(.unique)` constraints).
-  - `SharedModelContainer` explicitly sets `cloudKitDatabase: .none` so adding iCloud entitlements later won't trigger unintended automatic sync before your `CKShare` flow is ready.
-  - `docs/privacy.html` notes that any future optional family sharing will use Apple's iCloud (CloudKit) infrastructure, not third-party servers.
-- **When you implement sharing in a future update:**
-  - Enable **iCloud (CloudKit)** with container `iCloud.com.djoot-dev.slumber` and **Background Modes → Remote notifications** on both `slumber` and `SlumberWidgetsExtension`.
-  - Add `CKSharingSupported = YES` to the main app's `Info.plist` so iOS can open shared baby invite links (`UICloudSharingController`).
-  - Use `NSPersistentCloudKitContainer` (dual private + shared stores) or `CKSyncEngine` for per-baby `CKShare` zones (since SwiftData's built-in `.automatic` CloudKit mode currently syncs only the private database, not `CKShare` shared zones).
-  - **App Store Connect Privacy Label:** Stays **"Data Not Collected"** as long as sharing uses Apple's private/shared CloudKit databases and you never access users' iCloud data.
+Implemented in v1.0:
+- `CloudKitSyncManager` manages two-way sync across private and shared CloudKit databases (`iCloud.com.djoot-dev.slumber`) using `CKSyncEngine`, while keeping SwiftData in the App Group SQLite store (`group.com.djoot-dev.slumber`) as the local source of truth.
+- `CloudSharingSheet` wraps `UICloudSharingController` for zone-wide per-baby `CKShare` invites so co-parents and caregivers can share a baby's profile and sleep history privately.
+- `CKSharingSupported = YES` and `UIBackgroundModes = ["remote-notification"]` are configured in `slumber/Info.plist`, and iCloud (CloudKit) entitlements are enabled in `slumber/slumber.entitlements`.
+- **App Store Connect Privacy Label:** Stays **"Data Not Collected"** because all syncing and sharing runs exclusively through the user's private/shared Apple iCloud databases with no developer access.
 
