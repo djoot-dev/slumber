@@ -18,6 +18,7 @@ struct EditEventSheet: View {
     @State private var startTime: Date
     @State private var endTime: Date?
     @State private var diaperKind: DiaperKind
+    @State private var nursingSide: NursingSide
     @State private var pumpLeftMl: Int
     @State private var pumpRightMl: Int
     @State private var volumeUnit: VolumeUnit = BabyProfileStore.volumeUnit
@@ -33,14 +34,20 @@ struct EditEventSheet: View {
         _startTime = State(initialValue: event.startTime)
         _endTime = State(initialValue: event.endTime)
         _diaperKind = State(initialValue: event.diaperKind ?? .wet)
+        _nursingSide = State(initialValue: event.nursingSide ?? .left)
         _pumpLeftMl = State(initialValue: event.pumpLeftMl ?? 0)
         _pumpRightMl = State(initialValue: event.pumpRightMl ?? 0)
+    }
+
+    private var isInstantEvent: Bool {
+        event.type == .diaper || event.type == .nursing
     }
 
     private var accentColor: Color {
         switch event.type {
         case .sleep: SlumberTheme.amber
         case .diaper: QuickTrackerPalette.wet
+        case .nursing: QuickTrackerPalette.nursing
         case .pump: QuickTrackerPalette.pump
         }
     }
@@ -49,6 +56,7 @@ struct EditEventSheet: View {
         switch event.type {
         case .sleep: "Edit Sleep"
         case .diaper: "Edit Diaper"
+        case .nursing: "Edit Nursing"
         case .pump: "Edit Pump"
         }
     }
@@ -57,12 +65,13 @@ struct EditEventSheet: View {
         switch event.type {
         case .sleep: "Delete Sleep Session"
         case .diaper: "Delete Diaper Log"
+        case .nursing: "Delete Nursing Log"
         case .pump: "Delete Pump Session"
         }
     }
 
     private var isValidRange: Bool {
-        if event.type == .diaper { return true }
+        if isInstantEvent { return true }
         guard let endTime else { return true }
         return endTime >= startTime
     }
@@ -81,7 +90,7 @@ struct EditEventSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 18) {
-                    if event.type != .diaper {
+                    if !isInstantEvent {
                         durationBanner
                     }
                     if babies.count > 1 {
@@ -90,11 +99,14 @@ struct EditEventSheet: View {
                     if event.type == .diaper {
                         diaperKindCard
                     }
+                    if event.type == .nursing {
+                        nursingSideCard
+                    }
                     if event.type == .pump {
                         pumpOutputCard
                     }
                     startTimeCard
-                    if event.type != .diaper {
+                    if !isInstantEvent {
                         endTimeCard
                     }
                     deleteButton
@@ -242,6 +254,47 @@ struct EditEventSheet: View {
         )
     }
 
+    private var nursingSideCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Side")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(SlumberTheme.textSecondary)
+
+            HStack(spacing: 8) {
+                ForEach(NursingSide.allCases) { side in
+                    let isSelected = nursingSide == side
+                    Button {
+                        nursingSide = side
+                    } label: {
+                        Text(side.displayLabel)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(isSelected ? QuickTrackerPalette.nursing : SlumberTheme.textPrimary)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 44)
+                            .background(
+                                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                    .fill(isSelected ? QuickTrackerPalette.nursing.opacity(0.20) : SlumberTheme.elevatedControl)
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                    .strokeBorder(isSelected ? QuickTrackerPalette.nursing.opacity(0.55) : Color.white.opacity(0.08), lineWidth: 1.5)
+                            )
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+        .padding(18)
+        .background(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .fill(SlumberTheme.cardBackground)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .strokeBorder(SlumberTheme.cardBorder, lineWidth: 1)
+        )
+    }
+
     private var pumpOutputCard: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
@@ -316,8 +369,8 @@ struct EditEventSheet: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
                 Label(
-                    event.type == .diaper ? "Time" : "Start Time",
-                    systemImage: event.type == .diaper ? "clock.fill" : (event.type == .pump ? "waterbottle.fill" : "moon.fill")
+                    isInstantEvent ? "Time" : "Start Time",
+                    systemImage: isInstantEvent ? "clock.fill" : (event.type == .pump ? "waterbottle.fill" : "moon.fill")
                 )
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(accentColor)
@@ -335,7 +388,7 @@ struct EditEventSheet: View {
             }
 
             DatePicker(
-                event.type == .diaper ? "Adjust Time" : "Adjust Start",
+                isInstantEvent ? "Adjust Time" : "Adjust Start",
                 selection: $startTime,
                 displayedComponents: [.date, .hourAndMinute]
             )
@@ -489,7 +542,7 @@ struct EditEventSheet: View {
 
     private func adjustStartTime(byMinutes minutes: Int) {
         let candidate = startTime.addingTimeInterval(TimeInterval(minutes * 60))
-        if event.type != .diaper, let endTime, candidate > endTime {
+        if !isInstantEvent, let endTime, candidate > endTime {
             startTime = endTime
         } else {
             startTime = candidate
@@ -521,6 +574,9 @@ struct EditEventSheet: View {
                 resolvedEndTime = endTime
             case .diaper:
                 updatedMetadata[TrackingEvent.MetadataKey.diaperKind] = diaperKind.rawValue
+                resolvedEndTime = startTime
+            case .nursing:
+                updatedMetadata[TrackingEvent.MetadataKey.nursingSide] = nursingSide.rawValue
                 resolvedEndTime = startTime
             case .pump:
                 if pumpLeftMl > 0 || pumpRightMl > 0 {

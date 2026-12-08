@@ -5,6 +5,7 @@ enum QuickTrackerPalette {
     static let wet = Color(hex: 0x60A5FA)
     static let dirty = Color(hex: 0xC68B59)
     static let pump = Color(hex: 0xEC6B90)
+    static let nursing = Color(hex: 0xA78BFA)
     static let success = Color(hex: 0x5EBA8C)
 }
 

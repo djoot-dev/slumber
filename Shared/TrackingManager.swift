@@ -144,7 +144,8 @@ final class TrackingManager {
         birthDate: Date?,
         color: BabyColor,
         trackDiapers: Bool = false,
-        trackPumping: Bool = false
+        trackPumping: Bool = false,
+        trackNursing: Bool = false
     ) throws -> Baby {
         let existing = try fetchBabies()
         let nextOrder = (existing.map(\.sortOrder).max() ?? -1) + 1
@@ -157,6 +158,7 @@ final class TrackingManager {
             createdAt: now,
             trackDiapers: trackDiapers,
             trackPumping: trackPumping,
+            trackNursing: trackNursing,
             updatedAt: now,
             needsCloudSync: true
         )
@@ -173,7 +175,8 @@ final class TrackingManager {
         birthDate: Date?,
         color: BabyColor,
         trackDiapers: Bool? = nil,
-        trackPumping: Bool? = nil
+        trackPumping: Bool? = nil,
+        trackNursing: Bool? = nil
     ) throws {
         baby.name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         baby.birthDate = birthDate
@@ -183,6 +186,9 @@ final class TrackingManager {
         }
         if let trackPumping {
             baby.trackPumping = trackPumping
+        }
+        if let trackNursing {
+            baby.trackNursing = trackNursing
         }
         baby.updatedAt = Date()
         baby.needsCloudSync = true
@@ -332,6 +338,25 @@ final class TrackingManager {
             startTime: date,
             endTime: date,
             metadata: [TrackingEvent.MetadataKey.diaperKind: kind.rawValue],
+            baby: targetBaby,
+            updatedAt: date,
+            needsCloudSync: true
+        )
+        modelContext.insert(event)
+        try modelContext.save()
+        NotificationCenter.default.post(name: .slumberLocalDataDidChange, object: nil)
+        return event
+    }
+
+    /// Logs an instant nursing event for `babyID` (or the primary baby).
+    @discardableResult
+    func logNursing(side: NursingSide, for babyID: UUID? = nil, at date: Date = Date()) throws -> TrackingEvent {
+        let targetBaby = try resolveBaby(id: babyID)
+        let event = TrackingEvent(
+            type: .nursing,
+            startTime: date,
+            endTime: date,
+            metadata: [TrackingEvent.MetadataKey.nursingSide: side.rawValue],
             baby: targetBaby,
             updatedAt: date,
             needsCloudSync: true

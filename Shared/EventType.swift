@@ -7,8 +7,42 @@ enum EventType: String, Codable, CaseIterable, Identifiable, Sendable {
     case sleep
     case diaper
     case pump
+    case nursing
 
     var id: String { rawValue }
+}
+
+/// Side classification for an instant nursing log.
+enum NursingSide: String, CaseIterable, Codable, Identifiable, Sendable {
+    case left
+    case right
+    case both
+
+    var id: String { rawValue }
+
+    var shortLabel: String {
+        switch self {
+        case .left: "L"
+        case .right: "R"
+        case .both: "Both"
+        }
+    }
+
+    var displayLabel: String {
+        switch self {
+        case .left: "Left"
+        case .right: "Right"
+        case .both: "Both"
+        }
+    }
+
+    var historyTitle: String {
+        switch self {
+        case .left: "Nursing · Left"
+        case .right: "Nursing · Right"
+        case .both: "Nursing · Both"
+        }
+    }
 }
 
 /// Classification for a logged diaper change.

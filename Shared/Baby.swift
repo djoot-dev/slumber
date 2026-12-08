@@ -65,6 +65,7 @@ final class Baby {
     var createdAt: Date = Date()
     var trackDiapers: Bool = false
     var trackPumping: Bool = false
+    var trackNursing: Bool = false
 
     @Relationship(deleteRule: .cascade, inverse: \TrackingEvent.baby)
     var events: [TrackingEvent]? = []
@@ -110,7 +111,7 @@ final class Baby {
     }
 
     var hasQuickTrackers: Bool {
-        trackDiapers || trackPumping
+        trackDiapers || trackPumping || trackNursing
     }
 
     func displayName(fallbackIndex: Int? = nil) -> String {
@@ -132,6 +133,7 @@ final class Baby {
         createdAt: Date = Date(),
         trackDiapers: Bool = false,
         trackPumping: Bool = false,
+        trackNursing: Bool = false,
         cloudZoneName: String? = nil,
         cloudZoneOwnerName: String? = nil,
         isSharedWithOthers: Bool = false,
@@ -148,6 +150,7 @@ final class Baby {
         self.createdAt = createdAt
         self.trackDiapers = trackDiapers
         self.trackPumping = trackPumping
+        self.trackNursing = trackNursing
         self.cloudZoneName = cloudZoneName ?? "baby-\(id.uuidString)"
         self.cloudZoneOwnerName = cloudZoneOwnerName
         self.isSharedWithOthers = isSharedWithOthers
