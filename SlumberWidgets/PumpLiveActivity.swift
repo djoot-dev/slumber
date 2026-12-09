@@ -146,7 +146,7 @@ private struct StopPumpIntentButton: View {
     var compact: Bool = false
 
     var body: some View {
-        Button(intent: TogglePumpIntent(
+        Button(intent: StopPumpAndOpenAppIntent(
             babyID: attributes.babyID,
             babyName: attributes.babyName,
             colorToken: attributes.babyColorToken

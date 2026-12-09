@@ -19,6 +19,7 @@ enum SlumberWidgetTheme {
     static let nursing = Color(red: 0.655, green: 0.545, blue: 0.980)  // #A78BFA
     static let bottle = Color(red: 0.976, green: 0.451, blue: 0.357)   // #F9735B
     static let pump = Color(red: 0.925, green: 0.420, blue: 0.565)     // #EC6B90
+    static let success = Color(red: 0.369, green: 0.729, blue: 0.549)  // #5EBA8C
 
     static var containerBackground: some View {
         LinearGradient(
@@ -162,6 +163,9 @@ struct BabySleepSnapshot: Identifiable, Sendable {
     let todayBottleMl: Int
     let todayPumpedMl: Int
 
+    // Transient instant-log confirmation feedback
+    let recentFeedback: WidgetInstantLogFeedback?
+
     var isSleeping: Bool {
         activeSleepStart != nil
     }
@@ -222,7 +226,8 @@ struct BabySleepSnapshot: Identifiable, Sendable {
         todayDirtyDiapers: Int = 0,
         todayNursingCount: Int = 0,
         todayBottleMl: Int = 0,
-        todayPumpedMl: Int = 0
+        todayPumpedMl: Int = 0,
+        recentFeedback: WidgetInstantLogFeedback? = nil
     ) {
         self.id = id
         self.name = name
@@ -254,6 +259,43 @@ struct BabySleepSnapshot: Identifiable, Sendable {
         self.todayNursingCount = todayNursingCount
         self.todayBottleMl = todayBottleMl
         self.todayPumpedMl = todayPumpedMl
+        self.recentFeedback = recentFeedback
+    }
+
+    func clearingFeedback() -> BabySleepSnapshot {
+        BabySleepSnapshot(
+            id: id,
+            name: name,
+            hasCustomName: hasCustomName,
+            colorToken: colorToken,
+            activeSleepStart: activeSleepStart,
+            effectiveTimerStartDate: effectiveTimerStartDate,
+            isPaused: isPaused,
+            pausedElapsedSeconds: pausedElapsedSeconds,
+            lastSleepEnd: lastSleepEnd,
+            trackDiapers: trackDiapers,
+            trackNursing: trackNursing,
+            trackBottle: trackBottle,
+            trackPumping: trackPumping,
+            lastDiaperTime: lastDiaperTime,
+            lastDiaperKind: lastDiaperKind,
+            lastNursingTime: lastNursingTime,
+            lastNursingSide: lastNursingSide,
+            lastBottleTime: lastBottleTime,
+            defaultBottleMl: defaultBottleMl,
+            activePumpStart: activePumpStart,
+            lastPumpEnd: lastPumpEnd,
+            lastPumpTotalMl: lastPumpTotalMl,
+            volumeUnit: volumeUnit,
+            todaySleepSeconds: todaySleepSeconds,
+            todaySleepSessionCount: todaySleepSessionCount,
+            todayWetDiapers: todayWetDiapers,
+            todayDirtyDiapers: todayDirtyDiapers,
+            todayNursingCount: todayNursingCount,
+            todayBottleMl: todayBottleMl,
+            todayPumpedMl: todayPumpedMl,
+            recentFeedback: nil
+        )
     }
 
     static func placeholder(
@@ -329,14 +371,14 @@ enum WidgetSnapshotLoader {
             var snapshots: [BabySleepSnapshot] = []
             for baby in targetBabies {
                 let fallbackIndex = allBabies.firstIndex(where: { $0.id == baby.id }) ?? 0
-                let activeSleep = try await TrackingManager.shared.fetchActiveEvent(type: .sleep, for: baby.id)
+                let recent = try await TrackingManager.shared.fetchRecentEvents(limit: 60, for: baby.id)
+                let activeSleep = recent.first { $0.type == .sleep && $0.isActive }
                 let pausedSeconds: Int? = if let activeSleep, activeSleep.isPaused {
                     Int(activeSleep.duration(at: activeSleep.pausedAt ?? date))
                 } else {
                     nil
                 }
 
-                let recent = try await TrackingManager.shared.fetchRecentEvents(limit: 80, for: baby.id)
                 let lastSleepEnd: Date? = activeSleep == nil
                     ? recent.first { $0.type == .sleep && $0.endTime != nil }?.endTime
                     : nil
@@ -344,7 +386,7 @@ enum WidgetSnapshotLoader {
                 let lastDiaper = recent.first { $0.type == .diaper }
                 let lastNursing = recent.first { $0.type == .nursing }
                 let lastBottle = recent.first { $0.type == .bottle }
-                let activePump = try await TrackingManager.shared.fetchActiveEvent(type: .pump, for: baby.id)
+                let activePump = recent.first { $0.type == .pump && $0.isActive }
                 let lastCompletedPump = recent.first { $0.type == .pump && !$0.isActive }
 
                 // Compute today's summary stats
@@ -426,7 +468,8 @@ enum WidgetSnapshotLoader {
                         todayDirtyDiapers: todayDirty,
                         todayNursingCount: todayNursing,
                         todayBottleMl: todayBottleMl,
-                        todayPumpedMl: todayPumpedMl
+                        todayPumpedMl: todayPumpedMl,
+                        recentFeedback: BabyProfileStore.recentWidgetFeedback(forBabyID: baby.id, at: date)
                     )
                 )
             }
@@ -438,7 +481,15 @@ enum WidgetSnapshotLoader {
     }
 }
 
-// MARK: - Formatting Helpers
+// MARK: - Formatting & Timeline Helpers
+
+enum WidgetTimelineSchedule {
+    /// Duration to show the instant-log checkmark before automatically reverting to the resting button state.
+    static let feedbackClearDelay: TimeInterval = 1.8
+
+    /// Lightweight refresh offsets (in minutes) to keep relative labels fresh without exceeding WidgetKit's archive/memory limits.
+    static let refreshMinuteOffsets: [Int] = [1, 5, 10, 15, 30, 45, 60]
+}
 
 enum WidgetTimeFormatting {
     static func relativeAgo(from date: Date, to referenceDate: Date) -> String {
@@ -498,6 +549,7 @@ struct WidgetDiaperRow: View {
 
             HStack(spacing: 0) {
                 ForEach(Array(DiaperKind.allCases.enumerated()), id: \.element.id) { index, kind in
+                    let isFlashed = snapshot.recentFeedback?.kind == .diaper(kind)
                     Button(intent: LogDiaperIntent(
                         kind: kind,
                         babyID: snapshot.id,
@@ -505,15 +557,22 @@ struct WidgetDiaperRow: View {
                         colorToken: snapshot.colorToken
                     )) {
                         HStack(spacing: compact ? 3 : 4) {
-                            WidgetDiaperIcon(kind: kind, size: compact ? 10 : 11)
-                            Text(kind.label)
-                                .font(.system(size: compact ? 11 : 12, weight: .semibold))
-                                .foregroundStyle(SlumberWidgetTheme.softCream)
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.8)
+                            if isFlashed {
+                                Image(systemName: "checkmark")
+                                    .font(.system(size: compact ? 11 : 12, weight: .bold))
+                                    .foregroundStyle(SlumberWidgetTheme.success)
+                            } else {
+                                WidgetDiaperIcon(kind: kind, size: compact ? 10 : 11)
+                                Text(kind.label)
+                                    .font(.system(size: compact ? 11 : 12, weight: .semibold))
+                                    .foregroundStyle(SlumberWidgetTheme.softCream)
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.8)
+                            }
                         }
                         .frame(maxWidth: .infinity)
                         .frame(height: compact ? 30 : 34)
+                        .background(isFlashed ? SlumberWidgetTheme.success.opacity(0.22) : Color.clear)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -533,6 +592,7 @@ struct WidgetDiaperRow: View {
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
                     .strokeBorder(SlumberWidgetTheme.surfaceBorder, lineWidth: 1)
             )
+            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
         }
     }
 }
@@ -572,6 +632,7 @@ struct WidgetNursingRow: View {
             HStack(spacing: 0) {
                 ForEach(Array(NursingSide.allCases.enumerated()), id: \.element.id) { index, side in
                     let isLast = lastSide == side
+                    let isFlashed = snapshot.recentFeedback?.kind == .nursing(side)
                     Button(intent: LogNursingIntent(
                         side: side,
                         babyID: snapshot.id,
@@ -579,18 +640,25 @@ struct WidgetNursingRow: View {
                         colorToken: snapshot.colorToken
                     )) {
                         HStack(spacing: 4) {
-                            if isLast {
-                                Circle()
-                                    .fill(SlumberWidgetTheme.nursing)
-                                    .frame(width: 5, height: 5)
+                            if isFlashed {
+                                Image(systemName: "checkmark")
+                                    .font(.system(size: compact ? 11 : 12, weight: .bold))
+                                    .foregroundStyle(SlumberWidgetTheme.success)
+                            } else {
+                                if isLast {
+                                    Circle()
+                                        .fill(SlumberWidgetTheme.nursing)
+                                        .frame(width: 5, height: 5)
+                                }
+                                Text(side.shortLabel)
+                                    .font(.system(size: compact ? 11 : 12, weight: .semibold))
+                                    .foregroundStyle(isLast ? SlumberWidgetTheme.nursing : SlumberWidgetTheme.softCream)
+                                    .lineLimit(1)
                             }
-                            Text(side.shortLabel)
-                                .font(.system(size: compact ? 11 : 12, weight: .semibold))
-                                .foregroundStyle(isLast ? SlumberWidgetTheme.nursing : SlumberWidgetTheme.softCream)
-                                .lineLimit(1)
                         }
                         .frame(maxWidth: .infinity)
                         .frame(height: compact ? 30 : 34)
+                        .background(isFlashed ? SlumberWidgetTheme.success.opacity(0.22) : Color.clear)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -610,6 +678,7 @@ struct WidgetNursingRow: View {
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
                     .strokeBorder(SlumberWidgetTheme.surfaceBorder, lineWidth: 1)
             )
+            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
         }
     }
 }
@@ -640,6 +709,7 @@ struct WidgetBottleControl: View {
             }
             .padding(.horizontal, 2)
 
+            let isFlashed = snapshot.recentFeedback?.kind == .bottle
             Button(intent: LogBottleIntent(
                 volumeMl: snapshot.defaultBottleMl,
                 babyID: snapshot.id,
@@ -647,23 +717,36 @@ struct WidgetBottleControl: View {
                 colorToken: snapshot.colorToken
             )) {
                 HStack(spacing: 5) {
-                    WidgetBabyBottleIcon(size: compact ? 11 : 12)
-                    Text("Log \(snapshot.volumeUnit.format(ml: snapshot.defaultBottleMl))")
-                        .font(.system(size: compact ? 11 : 12, weight: .semibold))
-                        .monospacedDigit()
-                        .foregroundStyle(SlumberWidgetTheme.softCream)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
+                    if isFlashed {
+                        Image(systemName: "checkmark")
+                            .font(.system(size: compact ? 11 : 12, weight: .bold))
+                            .foregroundStyle(SlumberWidgetTheme.success)
+                        Text("Logged")
+                            .font(.system(size: compact ? 11 : 12, weight: .semibold))
+                            .foregroundStyle(SlumberWidgetTheme.success)
+                            .lineLimit(1)
+                    } else {
+                        WidgetBabyBottleIcon(size: compact ? 11 : 12)
+                        Text("Log \(snapshot.volumeUnit.format(ml: snapshot.defaultBottleMl))")
+                            .font(.system(size: compact ? 11 : 12, weight: .semibold))
+                            .monospacedDigit()
+                            .foregroundStyle(SlumberWidgetTheme.softCream)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                    }
                 }
                 .frame(maxWidth: .infinity)
                 .frame(height: compact ? 30 : 34)
                 .background(
                     RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .fill(SlumberWidgetTheme.surface)
+                        .fill(isFlashed ? SlumberWidgetTheme.success.opacity(0.22) : SlumberWidgetTheme.surface)
                 )
                 .overlay(
                     RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .strokeBorder(SlumberWidgetTheme.surfaceBorder, lineWidth: 1)
+                        .strokeBorder(
+                            isFlashed ? SlumberWidgetTheme.success.opacity(0.45) : SlumberWidgetTheme.surfaceBorder,
+                            lineWidth: 1
+                        )
                 )
             }
             .buttonStyle(.plain)
@@ -700,38 +783,53 @@ struct WidgetPumpControl: View {
             }
             .padding(.horizontal, 2)
 
-            Button(intent: TogglePumpIntent(
-                babyID: snapshot.id,
-                babyName: snapshot.name,
-                colorToken: snapshot.colorToken
-            )) {
-                HStack(spacing: 5) {
-                    Image(systemName: snapshot.isPumping ? "stop.fill" : "waterbottle.fill")
-                        .font(.system(size: compact ? 10 : 11, weight: .semibold))
-                        .foregroundStyle(SlumberWidgetTheme.pump)
-
-                    Text(snapshot.isPumping ? "Stop Pump" : (compact ? "Pump" : "Start Pump"))
-                        .font(.system(size: compact ? 11 : 12, weight: .semibold))
-                        .foregroundStyle(snapshot.isPumping ? SlumberWidgetTheme.pump : SlumberWidgetTheme.softCream)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
+            if snapshot.isPumping {
+                Button(intent: StopPumpAndOpenAppIntent(
+                    babyID: snapshot.id,
+                    babyName: snapshot.name,
+                    colorToken: snapshot.colorToken
+                )) {
+                    pumpButtonLabel
                 }
-                .frame(maxWidth: .infinity)
-                .frame(height: compact ? 30 : 34)
-                .background(
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .fill(snapshot.isPumping ? SlumberWidgetTheme.pump.opacity(0.16) : SlumberWidgetTheme.surface)
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .strokeBorder(
-                            snapshot.isPumping ? SlumberWidgetTheme.pump.opacity(0.42) : SlumberWidgetTheme.surfaceBorder,
-                            lineWidth: 1
-                        )
-                )
+                .buttonStyle(.plain)
+            } else {
+                Button(intent: TogglePumpIntent(
+                    babyID: snapshot.id,
+                    babyName: snapshot.name,
+                    colorToken: snapshot.colorToken
+                )) {
+                    pumpButtonLabel
+                }
+                .buttonStyle(.plain)
             }
-            .buttonStyle(.plain)
         }
+    }
+
+    private var pumpButtonLabel: some View {
+        HStack(spacing: 5) {
+            Image(systemName: snapshot.isPumping ? "stop.fill" : "waterbottle.fill")
+                .font(.system(size: compact ? 10 : 11, weight: .semibold))
+                .foregroundStyle(SlumberWidgetTheme.pump)
+
+            Text(snapshot.isPumping ? "Stop Pump" : (compact ? "Pump" : "Start Pump"))
+                .font(.system(size: compact ? 11 : 12, weight: .semibold))
+                .foregroundStyle(snapshot.isPumping ? SlumberWidgetTheme.pump : SlumberWidgetTheme.softCream)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: compact ? 30 : 34)
+        .background(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(snapshot.isPumping ? SlumberWidgetTheme.pump.opacity(0.16) : SlumberWidgetTheme.surface)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .strokeBorder(
+                    snapshot.isPumping ? SlumberWidgetTheme.pump.opacity(0.42) : SlumberWidgetTheme.surfaceBorder,
+                    lineWidth: 1
+                )
+        )
     }
 }
 

@@ -296,8 +296,8 @@ struct LogDiaperIntent: AppIntent {
     func perform() async throws -> some IntentResult {
         let targetBaby = try TrackingManager.shared.resolveBaby(id: baby?.id)
         _ = try TrackingManager.shared.logDiaper(kind: kind, for: targetBaby.id)
+        BabyProfileStore.recordWidgetFeedback(.diaper(kind), forBabyID: targetBaby.id)
         WidgetCenter.shared.reloadAllTimelines()
-        ControlCenter.shared.reloadAllControls()
         return .result()
     }
 }
@@ -338,8 +338,8 @@ struct LogNursingIntent: AppIntent {
     func perform() async throws -> some IntentResult {
         let targetBaby = try TrackingManager.shared.resolveBaby(id: baby?.id)
         _ = try TrackingManager.shared.logNursing(side: side, for: targetBaby.id)
+        BabyProfileStore.recordWidgetFeedback(.nursing(side), forBabyID: targetBaby.id)
         WidgetCenter.shared.reloadAllTimelines()
-        ControlCenter.shared.reloadAllControls()
         return .result()
     }
 }
@@ -379,8 +379,8 @@ struct LogBottleIntent: AppIntent {
         let targetBaby = try TrackingManager.shared.resolveBaby(id: baby?.id)
         let resolvedMl = volumeMl ?? BabyProfileStore.lastBottleMl
         _ = try TrackingManager.shared.logBottle(volumeMl: resolvedMl, for: targetBaby.id)
+        BabyProfileStore.recordWidgetFeedback(.bottle, forBabyID: targetBaby.id)
         WidgetCenter.shared.reloadAllTimelines()
-        ControlCenter.shared.reloadAllControls()
         return .result()
     }
 }
@@ -418,6 +418,50 @@ struct TogglePumpIntent: AppIntent, LiveActivityIntent {
     func perform() async throws -> some IntentResult {
         let targetBaby = try TrackingManager.shared.resolveBaby(id: baby?.id)
         try await TrackingManager.shared.toggleEvent(type: .pump, for: targetBaby.id)
+        WidgetCenter.shared.reloadAllTimelines()
+        ControlCenter.shared.reloadAllControls()
+        return .result()
+    }
+}
+
+/// Stops an active pumping session and opens Slumber directly to the pump volume entry card.
+struct StopPumpAndOpenAppIntent: AppIntent, LiveActivityIntent {
+    static let title: LocalizedStringResource = "Stop Pumping"
+    static let description = IntentDescription("Stops the active pumping session and opens Slumber to log output volumes.")
+    static let openAppWhenRun: Bool = true
+
+    @Parameter(title: "Baby")
+    var baby: BabyEntity?
+
+    init() {}
+
+    init(baby: BabyEntity?) {
+        self.baby = baby
+    }
+
+    init(
+        babyID: UUID?,
+        babyName: String = "",
+        colorToken: String = BabyColor.amber.rawValue
+    ) {
+        if let babyID {
+            self.baby = BabyEntity(
+                id: babyID,
+                name: babyName.isEmpty ? "Baby" : babyName,
+                colorToken: colorToken
+            )
+        }
+    }
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        let targetBaby = try TrackingManager.shared.resolveBaby(id: baby?.id)
+        if let activePump = try await TrackingManager.shared.fetchActiveEvent(type: .pump, for: targetBaby.id) {
+            let stoppedEvent = try await TrackingManager.shared.toggleEvent(type: .pump, for: targetBaby.id)
+            BabyProfileStore.setPendingPumpVolume(eventID: stoppedEvent.id, forBabyID: targetBaby.id)
+            NotificationCenter.default.post(name: .slumberPendingPumpVolumeDidChange, object: nil)
+            _ = activePump
+        }
         WidgetCenter.shared.reloadAllTimelines()
         ControlCenter.shared.reloadAllControls()
         return .result()

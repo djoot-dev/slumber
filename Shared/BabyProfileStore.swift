@@ -1,5 +1,17 @@
 import Foundation
 
+/// Short-lived confirmation marker written by widget instant-log intents so WidgetKit can flash feedback.
+struct WidgetInstantLogFeedback: Codable, Hashable, Sendable {
+    enum Kind: Codable, Hashable, Sendable {
+        case diaper(DiaperKind)
+        case nursing(NursingSide)
+        case bottle
+    }
+
+    let kind: Kind
+    let loggedAt: Date
+}
+
 /// Stores and formats the baby's profile (currently birth date) in the shared App Group container
 /// so both the main app and `SlumberWidgets` can use age-aware sleep predictions.
 enum BabyProfileStore {
@@ -8,6 +20,8 @@ enum BabyProfileStore {
     static let lastPumpLeftMlKey = "slumberLastPumpLeftMl"
     static let lastPumpRightMlKey = "slumberLastPumpRightMl"
     static let lastBottleMlKey = "slumberLastBottleMl"
+    static let pendingPumpVolumesKey = "slumberPendingPumpVolumes"
+    static let widgetInstantLogFeedbackKey = "slumberWidgetInstantLogFeedback"
 
     static var userDefaults: UserDefaults {
         UserDefaults(suiteName: SharedModelContainer.appGroupIdentifier) ?? .standard
@@ -54,6 +68,63 @@ enum BabyProfileStore {
         set {
             userDefaults.set(max(0, min(VolumeUnit.maxBottleMl, newValue)), forKey: lastBottleMlKey)
         }
+    }
+
+    /// Records a recently stopped pump event so the main app opens directly to its volume entry form.
+    static func setPendingPumpVolume(eventID: UUID, forBabyID babyID: UUID) {
+        var stored = userDefaults.dictionary(forKey: pendingPumpVolumesKey) as? [String: String] ?? [:]
+        stored[babyID.uuidString] = eventID.uuidString
+        userDefaults.set(stored, forKey: pendingPumpVolumesKey)
+    }
+
+    /// Returns and clears any pending pump volume entries queued by Live Activities or widgets.
+    static func consumePendingPumpVolumes() -> [UUID: UUID] {
+        guard let stored = userDefaults.dictionary(forKey: pendingPumpVolumesKey) as? [String: String],
+              !stored.isEmpty else {
+            return [:]
+        }
+        userDefaults.removeObject(forKey: pendingPumpVolumesKey)
+        var result: [UUID: UUID] = [:]
+        for (babyKey, eventValue) in stored {
+            if let babyID = UUID(uuidString: babyKey),
+               let eventID = UUID(uuidString: eventValue) {
+                result[babyID] = eventID
+            }
+        }
+        return result
+    }
+
+    /// Stores a short-lived confirmation stamp so widgets can flash a green checkmark after an instant log.
+    static func recordWidgetFeedback(
+        _ kind: WidgetInstantLogFeedback.Kind,
+        forBabyID babyID: UUID,
+        at date: Date = Date()
+    ) {
+        var stored = loadAllWidgetFeedback()
+        stored[babyID.uuidString] = WidgetInstantLogFeedback(kind: kind, loggedAt: date)
+        if let data = try? JSONEncoder().encode(stored) {
+            userDefaults.set(data, forKey: widgetInstantLogFeedbackKey)
+        }
+    }
+
+    /// Returns the most recent instant-log feedback for `babyID` if it occurred within `window` seconds of `referenceDate`.
+    static func recentWidgetFeedback(
+        forBabyID babyID: UUID,
+        at referenceDate: Date = Date(),
+        window: TimeInterval = 1.5
+    ) -> WidgetInstantLogFeedback? {
+        guard let feedback = loadAllWidgetFeedback()[babyID.uuidString] else { return nil }
+        let age = referenceDate.timeIntervalSince(feedback.loggedAt)
+        guard age >= -1.0 && age <= window else { return nil }
+        return feedback
+    }
+
+    private static func loadAllWidgetFeedback() -> [String: WidgetInstantLogFeedback] {
+        guard let data = userDefaults.data(forKey: widgetInstantLogFeedbackKey),
+              let decoded = try? JSONDecoder().decode([String: WidgetInstantLogFeedback].self, from: data) else {
+            return [:]
+        }
+        return decoded
     }
 
     /// The baby's birth date, or `nil` if not yet configured.

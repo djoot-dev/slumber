@@ -49,22 +49,36 @@ struct SleepTrackerProvider: AppIntentTimelineProvider {
     func timeline(for configuration: SelectBabyWidgetIntent, in context: Context) async -> Timeline<SleepTrackerEntry> {
         let now = Date()
         let current = await fetchEntry(for: configuration, at: now)
+        let clearedBabies = current.babies.map { $0.clearingFeedback() }
+        let hasFeedback = current.babies.contains { $0.recentFeedback != nil }
+
+        var entries: [SleepTrackerEntry] = [current]
+        if hasFeedback {
+            entries.append(
+                SleepTrackerEntry(
+                    date: now.addingTimeInterval(WidgetTimelineSchedule.feedbackClearDelay),
+                    babies: clearedBabies,
+                    isPinnedToSingleBaby: current.isPinnedToSingleBaby
+                )
+            )
+        }
 
         guard current.needsMinuteRefresh else {
             // Active timers tick live via Text(..., style: .timer); reload is triggered by intents.
-            return Timeline(entries: [current], policy: .never)
+            return Timeline(entries: entries, policy: .never)
         }
 
-        // Generate minute-by-minute entries for the next hour so relative durations stay current.
-        let entries: [SleepTrackerEntry] = (0..<60).compactMap { minuteOffset in
-            guard let entryDate = Calendar.current.date(byAdding: .minute, value: minuteOffset, to: now) else {
-                return nil
+        // Keep relative durations fresh with a compact set of entries to stay well within WidgetKit's memory & archive limits.
+        for minuteOffset in WidgetTimelineSchedule.refreshMinuteOffsets {
+            if let entryDate = Calendar.current.date(byAdding: .minute, value: minuteOffset, to: now) {
+                entries.append(
+                    SleepTrackerEntry(
+                        date: entryDate,
+                        babies: clearedBabies,
+                        isPinnedToSingleBaby: current.isPinnedToSingleBaby
+                    )
+                )
             }
-            return SleepTrackerEntry(
-                date: entryDate,
-                babies: current.babies,
-                isPinnedToSingleBaby: current.isPinnedToSingleBaby
-            )
         }
 
         return Timeline(entries: entries, policy: .atEnd)

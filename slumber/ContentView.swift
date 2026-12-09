@@ -306,12 +306,20 @@ struct ContentView: View {
             }
             .task {
                 _ = try? TrackingManager.shared.fetchBabies()
+                applyPendingPumpVolumes()
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .slumberPendingPumpVolumeDidChange)) { _ in
+                Task {
+                    await refreshExternalChanges()
+                    applyPendingPumpVolumes()
+                }
             }
             .onChange(of: scenePhase) { _, newPhase in
                 if newPhase == .active {
                     volumeUnit = BabyProfileStore.volumeUnit
                     Task {
                         await refreshExternalChanges()
+                        applyPendingPumpVolumes()
                         cloudSync.handleSceneDidBecomeActive()
                     }
                 }
@@ -1040,6 +1048,18 @@ struct ContentView: View {
             .filter { calendar.isDate($0.startTime, inSameDayAs: referenceDate) }
             .compactMap(\.pumpTotalMl)
             .reduce(0, +)
+    }
+
+    private func applyPendingPumpVolumes() {
+        let pending = BabyProfileStore.consumePendingPumpVolumes()
+        guard !pending.isEmpty else { return }
+        withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) {
+            for (babyID, eventID) in pending {
+                pumpLeftDraftByBabyID[babyID] = BabyProfileStore.lastPumpLeftMl
+                pumpRightDraftByBabyID[babyID] = BabyProfileStore.lastPumpRightMl
+                pendingPumpEventIDByBabyID[babyID] = eventID
+            }
+        }
     }
 
     private func refreshExternalChanges() async {

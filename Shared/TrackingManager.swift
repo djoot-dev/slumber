@@ -5,6 +5,8 @@ import SwiftData
 extension Notification.Name {
     /// Posted whenever local `Baby` or `TrackingEvent` records are created, updated, or deleted.
     static let slumberLocalDataDidChange = Notification.Name("com.djoot-dev.slumber.localDataDidChange")
+    /// Posted when a pump session is stopped from a Live Activity or widget and needs volume entry in-app.
+    static let slumberPendingPumpVolumeDidChange = Notification.Name("com.djoot-dev.slumber.pendingPumpVolumeDidChange")
 }
 
 /// Represents a local deletion that needs to be propagated to CloudKit by `CloudKitSyncManager`.
@@ -340,6 +342,7 @@ final class TrackingManager {
             return try modelContext.fetch(descriptor)
         }
 
+        descriptor.fetchLimit = max(limit * 3, 120)
         let allEvents = try modelContext.fetch(descriptor)
         return Array(allEvents.filter { $0.baby?.id == babyID }.prefix(limit))
     }

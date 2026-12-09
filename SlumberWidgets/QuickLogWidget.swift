@@ -31,16 +31,26 @@ struct QuickLogProvider: AppIntentTimelineProvider {
     func timeline(for configuration: SelectBabyWidgetIntent, in context: Context) async -> Timeline<QuickLogEntry> {
         let now = Date()
         let current = await fetchEntry(for: configuration, at: now)
+        let clearedSnapshot = current.snapshot.clearingFeedback()
 
-        guard current.needsMinuteRefresh else {
-            return Timeline(entries: [current], policy: .never)
+        var entries: [QuickLogEntry] = [current]
+        if current.snapshot.recentFeedback != nil {
+            entries.append(
+                QuickLogEntry(
+                    date: now.addingTimeInterval(WidgetTimelineSchedule.feedbackClearDelay),
+                    snapshot: clearedSnapshot
+                )
+            )
         }
 
-        let entries: [QuickLogEntry] = (0..<60).compactMap { minuteOffset in
-            guard let entryDate = Calendar.current.date(byAdding: .minute, value: minuteOffset, to: now) else {
-                return nil
+        guard current.needsMinuteRefresh else {
+            return Timeline(entries: entries, policy: .never)
+        }
+
+        for minuteOffset in WidgetTimelineSchedule.refreshMinuteOffsets {
+            if let entryDate = Calendar.current.date(byAdding: .minute, value: minuteOffset, to: now) {
+                entries.append(QuickLogEntry(date: entryDate, snapshot: clearedSnapshot))
             }
-            return QuickLogEntry(date: entryDate, snapshot: current.snapshot)
         }
         return Timeline(entries: entries, policy: .atEnd)
     }
@@ -61,16 +71,10 @@ struct QuickLogProvider: AppIntentTimelineProvider {
 // MARK: - Views
 
 struct QuickLogWidgetEntryView: View {
-    @Environment(\.widgetFamily) private var family
     let entry: QuickLogEntry
 
     var body: some View {
-        switch family {
-        case .systemLarge:
-            largeView(for: entry.snapshot)
-        default:
-            mediumView(for: entry.snapshot)
-        }
+        mediumView(for: entry.snapshot)
     }
 
     // MARK: Medium
@@ -177,16 +181,26 @@ struct QuickLogWidgetEntryView: View {
 
             HStack(spacing: 0) {
                 ForEach(Array(DiaperKind.allCases.enumerated()), id: \.element.id) { index, kind in
+                    let isFlashed = snapshot.recentFeedback?.kind == .diaper(kind)
                     Button(intent: LogDiaperIntent(
                         kind: kind,
                         babyID: snapshot.id,
                         babyName: snapshot.name,
                         colorToken: snapshot.colorToken
                     )) {
-                        WidgetDiaperIcon(kind: kind, size: 12)
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 32)
-                            .contentShape(Rectangle())
+                        Group {
+                            if isFlashed {
+                                Image(systemName: "checkmark")
+                                    .font(.system(size: 11, weight: .bold))
+                                    .foregroundStyle(SlumberWidgetTheme.success)
+                            } else {
+                                WidgetDiaperIcon(kind: kind, size: 12)
+                            }
+                        }
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 32)
+                        .background(isFlashed ? SlumberWidgetTheme.success.opacity(0.22) : Color.clear)
+                        .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
 
@@ -205,6 +219,7 @@ struct QuickLogWidgetEntryView: View {
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
                     .strokeBorder(SlumberWidgetTheme.surfaceBorder, lineWidth: 1)
             )
+            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
         }
         .frame(maxWidth: .infinity)
     }
@@ -234,6 +249,7 @@ struct QuickLogWidgetEntryView: View {
             HStack(spacing: 0) {
                 ForEach(Array(NursingSide.allCases.enumerated()), id: \.element.id) { index, side in
                     let isLast = lastSide == side
+                    let isFlashed = snapshot.recentFeedback?.kind == .nursing(side)
                     Button(intent: LogNursingIntent(
                         side: side,
                         babyID: snapshot.id,
@@ -241,18 +257,25 @@ struct QuickLogWidgetEntryView: View {
                         colorToken: snapshot.colorToken
                     )) {
                         HStack(spacing: 2) {
-                            if isLast {
-                                Circle()
-                                    .fill(SlumberWidgetTheme.nursing)
-                                    .frame(width: 4, height: 4)
+                            if isFlashed {
+                                Image(systemName: "checkmark")
+                                    .font(.system(size: 11, weight: .bold))
+                                    .foregroundStyle(SlumberWidgetTheme.success)
+                            } else {
+                                if isLast {
+                                    Circle()
+                                        .fill(SlumberWidgetTheme.nursing)
+                                        .frame(width: 4, height: 4)
+                                }
+                                Text(side == .both ? "L+R" : side.shortLabel)
+                                    .font(.system(size: 11, weight: .semibold))
+                                    .foregroundStyle(isLast ? SlumberWidgetTheme.nursing : SlumberWidgetTheme.softCream)
+                                    .lineLimit(1)
                             }
-                            Text(side == .both ? "L+R" : side.shortLabel)
-                                .font(.system(size: 11, weight: .semibold))
-                                .foregroundStyle(isLast ? SlumberWidgetTheme.nursing : SlumberWidgetTheme.softCream)
-                                .lineLimit(1)
                         }
                         .frame(maxWidth: .infinity)
                         .frame(height: 32)
+                        .background(isFlashed ? SlumberWidgetTheme.success.opacity(0.22) : Color.clear)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -272,98 +295,9 @@ struct QuickLogWidgetEntryView: View {
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
                     .strokeBorder(SlumberWidgetTheme.surfaceBorder, lineWidth: 1)
             )
+            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
         }
         .frame(maxWidth: .infinity)
-    }
-
-    // MARK: Large
-
-    private func largeView(for snapshot: BabySleepSnapshot) -> some View {
-        let accent = snapshot.accentColor
-        return VStack(alignment: .leading, spacing: 12) {
-            // Header with baby name & 1-tap Sleep status pill
-            HStack(spacing: 8) {
-                Circle()
-                    .fill(accent.color)
-                    .frame(width: 9, height: 9)
-
-                Text(snapshot.hasCustomName ? "\(snapshot.name) · Quick Log" : "Quick Log")
-                    .font(.subheadline.weight(.bold))
-                    .foregroundStyle(SlumberWidgetTheme.softCream)
-                    .lineLimit(1)
-
-                Spacer(minLength: 4)
-
-                Button(intent: ToggleSleepIntent(
-                    babyID: snapshot.id,
-                    babyName: snapshot.name,
-                    colorToken: snapshot.colorToken
-                )) {
-                    HStack(spacing: 5) {
-                        Image(systemName: snapshot.isSleeping ? "moon.zzz.fill" : "moon.fill")
-                            .font(.caption2.weight(.semibold))
-                        if snapshot.isSleeping, let timerStart = snapshot.effectiveTimerStartDate ?? snapshot.activeSleepStart {
-                            if snapshot.isPaused, let seconds = snapshot.pausedElapsedSeconds {
-                                Text(SleepTrackerWidgetEntryView.formatTimer(seconds: seconds))
-                                    .font(.caption2.weight(.bold))
-                                    .monospacedDigit()
-                            } else {
-                                Text(timerStart, style: .timer)
-                                    .font(.caption2.weight(.bold))
-                                    .monospacedDigit()
-                                    .frame(maxWidth: 48)
-                            }
-                        } else {
-                            Text("Sleep")
-                                .font(.caption2.weight(.bold))
-                        }
-                    }
-                    .foregroundStyle(accent.color)
-                    .padding(.horizontal, 9)
-                    .padding(.vertical, 5)
-                    .background(
-                        Capsule(style: .continuous)
-                            .fill(accent.tint)
-                    )
-                    .overlay(
-                        Capsule(style: .continuous)
-                            .strokeBorder(accent.border, lineWidth: 1)
-                    )
-                }
-                .buttonStyle(.plain)
-            }
-
-            Rectangle()
-                .fill(SlumberWidgetTheme.divider)
-                .frame(height: 1)
-
-            if snapshot.hasQuickTrackers {
-                WidgetQuickTrackersGrid(
-                    snapshot: snapshot,
-                    referenceDate: entry.date,
-                    compact: false
-                )
-
-                Spacer(minLength: 0)
-
-                Rectangle()
-                    .fill(SlumberWidgetTheme.divider)
-                    .frame(height: 1)
-
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("TODAY'S TOTALS")
-                        .font(.system(size: 10, weight: .bold))
-                        .foregroundStyle(SlumberWidgetTheme.mutedText)
-                        .tracking(0.5)
-
-                    WidgetTodaySummaryStrip(snapshot: snapshot, includeSleep: true)
-                }
-            } else {
-                emptyQuickTrackersView(compact: false)
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .padding(2)
     }
 
     private func emptyQuickTrackersView(compact: Bool) -> some View {
@@ -414,8 +348,8 @@ struct QuickLogWidget: Widget {
                 }
         }
         .configurationDisplayName("Quick Log")
-        .description("One-tap logging for Diapers, Nursing, Bottle, and Pumping.")
-        .supportedFamilies([.systemMedium, .systemLarge])
+        .description("Compact one-tap logging for Diapers, Nursing, Bottle, and Pumping.")
+        .supportedFamilies([.systemMedium])
     }
 }
 
@@ -427,14 +361,5 @@ struct QuickLogWidget: Widget {
     QuickLogEntry(
         date: .now,
         snapshot: BabySleepSnapshot.placeholder(name: "Maya", isSleeping: false, withQuickTrackers: true)
-    )
-}
-
-#Preview("Quick Log - Large (All 4)", as: .systemLarge) {
-    QuickLogWidget()
-} timeline: {
-    QuickLogEntry(
-        date: .now,
-        snapshot: BabySleepSnapshot.placeholder(name: "Maya", isSleeping: true, withQuickTrackers: true)
     )
 }
