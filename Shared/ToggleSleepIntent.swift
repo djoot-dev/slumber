@@ -237,3 +237,189 @@ struct SetSleepStateIntent: SetValueIntent, LiveActivityIntent {
         return .result()
     }
 }
+
+// MARK: - Quick Tracker AppEnums
+
+nonisolated extension DiaperKind: AppEnum {
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Diaper Type"
+    static let caseDisplayRepresentations: [DiaperKind: DisplayRepresentation] = [
+        .wet: "Wet",
+        .dirty: "Dirty",
+        .both: "Wet & Dirty"
+    ]
+}
+
+nonisolated extension NursingSide: AppEnum {
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Nursing Side"
+    static let caseDisplayRepresentations: [NursingSide: DisplayRepresentation] = [
+        .left: "Left",
+        .right: "Right",
+        .both: "Both"
+    ]
+}
+
+// MARK: - Quick Tracker Intents
+
+/// Logs an instant diaper change from a widget or shortcut and reloads all timelines.
+struct LogDiaperIntent: AppIntent {
+    static let title: LocalizedStringResource = "Log Diaper"
+    static let description = IntentDescription("Logs a wet, dirty, or both diaper change.")
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "Type", default: .wet)
+    var kind: DiaperKind
+
+    @Parameter(title: "Baby")
+    var baby: BabyEntity?
+
+    init() {
+        self.kind = .wet
+    }
+
+    init(
+        kind: DiaperKind,
+        babyID: UUID?,
+        babyName: String = "",
+        colorToken: String = BabyColor.amber.rawValue
+    ) {
+        self.kind = kind
+        if let babyID {
+            self.baby = BabyEntity(
+                id: babyID,
+                name: babyName.isEmpty ? "Baby" : babyName,
+                colorToken: colorToken
+            )
+        }
+    }
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        let targetBaby = try TrackingManager.shared.resolveBaby(id: baby?.id)
+        _ = try TrackingManager.shared.logDiaper(kind: kind, for: targetBaby.id)
+        WidgetCenter.shared.reloadAllTimelines()
+        ControlCenter.shared.reloadAllControls()
+        return .result()
+    }
+}
+
+/// Logs an instant nursing feed (Left, Right, or Both) from a widget or shortcut.
+struct LogNursingIntent: AppIntent {
+    static let title: LocalizedStringResource = "Log Nursing"
+    static let description = IntentDescription("Logs a nursing session on the left, right, or both sides.")
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "Side", default: .left)
+    var side: NursingSide
+
+    @Parameter(title: "Baby")
+    var baby: BabyEntity?
+
+    init() {
+        self.side = .left
+    }
+
+    init(
+        side: NursingSide,
+        babyID: UUID?,
+        babyName: String = "",
+        colorToken: String = BabyColor.amber.rawValue
+    ) {
+        self.side = side
+        if let babyID {
+            self.baby = BabyEntity(
+                id: babyID,
+                name: babyName.isEmpty ? "Baby" : babyName,
+                colorToken: colorToken
+            )
+        }
+    }
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        let targetBaby = try TrackingManager.shared.resolveBaby(id: baby?.id)
+        _ = try TrackingManager.shared.logNursing(side: side, for: targetBaby.id)
+        WidgetCenter.shared.reloadAllTimelines()
+        ControlCenter.shared.reloadAllControls()
+        return .result()
+    }
+}
+
+/// Logs an instant bottle feed using the specified volume or the remembered default amount.
+struct LogBottleIntent: AppIntent {
+    static let title: LocalizedStringResource = "Log Bottle"
+    static let description = IntentDescription("Logs a bottle feed using your last amount or a specified volume.")
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "Volume (ml)")
+    var volumeMl: Int?
+
+    @Parameter(title: "Baby")
+    var baby: BabyEntity?
+
+    init() {}
+
+    init(
+        volumeMl: Int? = nil,
+        babyID: UUID?,
+        babyName: String = "",
+        colorToken: String = BabyColor.amber.rawValue
+    ) {
+        self.volumeMl = volumeMl
+        if let babyID {
+            self.baby = BabyEntity(
+                id: babyID,
+                name: babyName.isEmpty ? "Baby" : babyName,
+                colorToken: colorToken
+            )
+        }
+    }
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        let targetBaby = try TrackingManager.shared.resolveBaby(id: baby?.id)
+        let resolvedMl = volumeMl ?? BabyProfileStore.lastBottleMl
+        _ = try TrackingManager.shared.logBottle(volumeMl: resolvedMl, for: targetBaby.id)
+        WidgetCenter.shared.reloadAllTimelines()
+        ControlCenter.shared.reloadAllControls()
+        return .result()
+    }
+}
+
+/// Starts or stops a pumping session from a widget or Live Activity and reloads all timelines.
+struct TogglePumpIntent: AppIntent, LiveActivityIntent {
+    static let title: LocalizedStringResource = "Toggle Pumping"
+    static let description = IntentDescription("Starts or stops a pumping session.")
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "Baby")
+    var baby: BabyEntity?
+
+    init() {}
+
+    init(baby: BabyEntity?) {
+        self.baby = baby
+    }
+
+    init(
+        babyID: UUID?,
+        babyName: String = "",
+        colorToken: String = BabyColor.amber.rawValue
+    ) {
+        if let babyID {
+            self.baby = BabyEntity(
+                id: babyID,
+                name: babyName.isEmpty ? "Baby" : babyName,
+                colorToken: colorToken
+            )
+        }
+    }
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        let targetBaby = try TrackingManager.shared.resolveBaby(id: baby?.id)
+        try await TrackingManager.shared.toggleEvent(type: .pump, for: targetBaby.id)
+        WidgetCenter.shared.reloadAllTimelines()
+        ControlCenter.shared.reloadAllControls()
+        return .result()
+    }
+}

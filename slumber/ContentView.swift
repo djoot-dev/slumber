@@ -901,6 +901,7 @@ struct ContentView: View {
     private func logDiaper(_ kind: DiaperKind, for baby: Baby) {
         do {
             _ = try TrackingManager.shared.logDiaper(kind: kind, for: baby.id)
+            WidgetCenter.shared.reloadAllTimelines()
             lastRefreshDate = Date()
         } catch {
             errorMessage = error.localizedDescription
@@ -910,6 +911,7 @@ struct ContentView: View {
     private func logNursing(_ side: NursingSide, for baby: Baby) {
         do {
             _ = try TrackingManager.shared.logNursing(side: side, for: baby.id)
+            WidgetCenter.shared.reloadAllTimelines()
             lastRefreshDate = Date()
         } catch {
             errorMessage = error.localizedDescription
@@ -919,6 +921,7 @@ struct ContentView: View {
     private func logBottle(_ volumeMl: Int, for baby: Baby) {
         do {
             _ = try TrackingManager.shared.logBottle(volumeMl: volumeMl, for: baby.id)
+            WidgetCenter.shared.reloadAllTimelines()
             lastRefreshDate = Date()
         } catch {
             errorMessage = error.localizedDescription
@@ -938,6 +941,7 @@ struct ContentView: View {
             } else {
                 pendingPumpEventIDByBabyID.removeValue(forKey: baby.id)
             }
+            WidgetCenter.shared.reloadAllTimelines()
             lastRefreshDate = Date()
         } catch {
             errorMessage = error.localizedDescription
@@ -957,6 +961,7 @@ struct ContentView: View {
             withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) {
                 _ = pendingPumpEventIDByBabyID.removeValue(forKey: baby.id)
             }
+            WidgetCenter.shared.reloadAllTimelines()
             lastRefreshDate = Date()
         } catch {
             errorMessage = error.localizedDescription
@@ -976,8 +981,8 @@ struct ContentView: View {
             }
             let wasSleep = event.type == .sleep
             try await TrackingManager.shared.deleteEvent(event)
+            WidgetCenter.shared.reloadAllTimelines()
             if wasSleep {
-                WidgetCenter.shared.reloadAllTimelines()
                 ControlCenter.shared.reloadAllControls()
             }
             lastRefreshDate = Date()

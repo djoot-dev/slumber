@@ -4,26 +4,6 @@ import WidgetKit
 
 // MARK: - Timeline Entry
 
-struct BabySleepSnapshot: Identifiable, Sendable {
-    let id: UUID
-    let name: String
-    let hasCustomName: Bool
-    let colorToken: String
-    let activeSleepStart: Date?
-    let effectiveTimerStartDate: Date?
-    let isPaused: Bool
-    let pausedElapsedSeconds: Int?
-    let lastSleepEnd: Date?
-
-    var isSleeping: Bool {
-        activeSleepStart != nil
-    }
-
-    var accentColor: BabyColor {
-        BabyColor.from(token: colorToken)
-    }
-}
-
 struct SleepTrackerEntry: TimelineEntry {
     let date: Date
     let babies: [BabySleepSnapshot]
@@ -43,8 +23,8 @@ struct SleepTrackerEntry: TimelineEntry {
         )
     }
 
-    var hasAnyAwakeWithLastEnd: Bool {
-        babies.contains { !$0.isSleeping && $0.lastSleepEnd != nil }
+    var needsMinuteRefresh: Bool {
+        babies.contains { $0.needsMinuteRefresh }
     }
 }
 
@@ -54,19 +34,7 @@ struct SleepTrackerProvider: AppIntentTimelineProvider {
     func placeholder(in context: Context) -> SleepTrackerEntry {
         SleepTrackerEntry(
             date: .now,
-            babies: [
-                BabySleepSnapshot(
-                    id: UUID(),
-                    name: "Baby",
-                    hasCustomName: false,
-                    colorToken: BabyColor.amber.rawValue,
-                    activeSleepStart: nil,
-                    effectiveTimerStartDate: nil,
-                    isPaused: false,
-                    pausedElapsedSeconds: nil,
-                    lastSleepEnd: .now.addingTimeInterval(-80 * 60)
-                )
-            ],
+            babies: [BabySleepSnapshot.placeholder(name: "Maya", isSleeping: false, withQuickTrackers: true)],
             isPinnedToSingleBaby: false
         )
     }
@@ -82,12 +50,12 @@ struct SleepTrackerProvider: AppIntentTimelineProvider {
         let now = Date()
         let current = await fetchEntry(for: configuration, at: now)
 
-        guard current.hasAnyAwakeWithLastEnd else {
+        guard current.needsMinuteRefresh else {
             // Active timers tick live via Text(..., style: .timer); reload is triggered by intents.
             return Timeline(entries: [current], policy: .never)
         }
 
-        // Generate minute-by-minute entries for the next hour so "Awake for Xh Ym" stays current.
+        // Generate minute-by-minute entries for the next hour so relative durations stay current.
         let entries: [SleepTrackerEntry] = (0..<60).compactMap { minuteOffset in
             guard let entryDate = Calendar.current.date(byAdding: .minute, value: minuteOffset, to: now) else {
                 return nil
@@ -104,75 +72,13 @@ struct SleepTrackerProvider: AppIntentTimelineProvider {
 
     @MainActor
     private func fetchEntry(for configuration: SelectBabyWidgetIntent, at date: Date) async -> SleepTrackerEntry {
-        do {
-            let allBabies = try TrackingManager.shared.fetchBabies()
-            let targetBabies: [Baby]
-            let isPinned: Bool
-
-            if let pinned = configuration.baby,
-               let match = allBabies.first(where: { $0.id == pinned.id }) {
-                targetBabies = [match]
-                isPinned = true
-            } else {
-                targetBabies = allBabies
-                isPinned = false
-            }
-
-            var snapshots: [BabySleepSnapshot] = []
-            for baby in targetBabies {
-                let fallbackIndex = allBabies.firstIndex(where: { $0.id == baby.id }) ?? 0
-                let activeSleep = try await TrackingManager.shared.fetchActiveEvent(type: .sleep, for: baby.id)
-                let pausedSeconds: Int? = if let activeSleep, activeSleep.isPaused {
-                    Int(activeSleep.duration(at: activeSleep.pausedAt ?? date))
-                } else {
-                    nil
-                }
-
-                let lastSleepEnd: Date?
-                if activeSleep == nil {
-                    let recent = try await TrackingManager.shared.fetchRecentEvents(limit: 20, for: baby.id)
-                    lastSleepEnd = recent.first { $0.type == .sleep && $0.endTime != nil }?.endTime
-                } else {
-                    lastSleepEnd = nil
-                }
-
-                snapshots.append(
-                    BabySleepSnapshot(
-                        id: baby.id,
-                        name: baby.displayName(fallbackIndex: fallbackIndex),
-                        hasCustomName: baby.hasName,
-                        colorToken: baby.colorToken,
-                        activeSleepStart: activeSleep?.startTime,
-                        effectiveTimerStartDate: activeSleep?.effectiveTimerStartDate,
-                        isPaused: activeSleep?.isPaused ?? false,
-                        pausedElapsedSeconds: pausedSeconds,
-                        lastSleepEnd: lastSleepEnd
-                    )
-                )
-            }
-
-            return SleepTrackerEntry(
-                date: date,
-                babies: snapshots,
-                isPinnedToSingleBaby: isPinned
-            )
-        } catch {
-            return SleepTrackerEntry(
-                date: date,
-                babies: [],
-                isPinnedToSingleBaby: false
-            )
-        }
+        let result = await WidgetSnapshotLoader.load(for: configuration, at: date)
+        return SleepTrackerEntry(
+            date: date,
+            babies: result.babies,
+            isPinnedToSingleBaby: result.isPinned
+        )
     }
-}
-
-// MARK: - Theme
-
-private enum SleepWidgetTheme {
-    static let backgroundTop = Color(red: 0.05, green: 0.05, blue: 0.07)
-    static let backgroundBottom = Color(red: 0.09, green: 0.07, blue: 0.10)
-    static let softCream = Color(red: 0.95, green: 0.91, blue: 0.84)
-    static let mutedText = Color(red: 0.62, green: 0.58, blue: 0.54)
 }
 
 // MARK: - Views
@@ -197,6 +103,12 @@ struct SleepTrackerWidgetEntryView: View {
                 multiBabyMediumView(snapshots: Array(entry.babies.prefix(2)))
             } else {
                 singleBabyMediumView(for: entry.primarySnapshot)
+            }
+        case .systemLarge:
+            if !entry.isPinnedToSingleBaby && entry.babies.count > 1 {
+                multiBabyLargeView(snapshots: Array(entry.babies.prefix(2)))
+            } else {
+                singleBabyLargeView(for: entry.primarySnapshot)
             }
         case .accessoryRectangular:
             accessoryRectangularView(for: focusedSnapshot)
@@ -228,7 +140,7 @@ struct SleepTrackerWidgetEntryView: View {
             } else {
                 Text(awakeSummaryText(for: snapshot))
                     .font(.system(size: 17, weight: .semibold, design: .rounded))
-                    .foregroundStyle(SleepWidgetTheme.softCream)
+                    .foregroundStyle(SlumberWidgetTheme.softCream)
                     .lineLimit(2)
                     .minimumScaleFactor(0.85)
             }
@@ -272,22 +184,22 @@ struct SleepTrackerWidgetEntryView: View {
 
                     Text("Started \(startTime.formatted(date: .omitted, time: .shortened))")
                         .font(.caption)
-                        .foregroundStyle(SleepWidgetTheme.mutedText)
+                        .foregroundStyle(SlumberWidgetTheme.mutedText)
                 } else {
                     Text(awakeSummaryText(for: snapshot))
                         .font(.system(size: 22, weight: .semibold, design: .rounded))
-                        .foregroundStyle(SleepWidgetTheme.softCream)
+                        .foregroundStyle(SlumberWidgetTheme.softCream)
                         .lineLimit(2)
                         .minimumScaleFactor(0.8)
 
                     if let lastEnd = snapshot.lastSleepEnd {
                         Text("Ended \(lastEnd.formatted(date: .omitted, time: .shortened))")
                             .font(.caption)
-                            .foregroundStyle(SleepWidgetTheme.mutedText)
+                            .foregroundStyle(SlumberWidgetTheme.mutedText)
                     } else {
                         Text("Tap to begin tracking")
                             .font(.caption)
-                            .foregroundStyle(SleepWidgetTheme.mutedText)
+                            .foregroundStyle(SlumberWidgetTheme.mutedText)
                     }
                 }
 
@@ -324,7 +236,7 @@ struct SleepTrackerWidgetEntryView: View {
 
                         Text(snapshot.name)
                             .font(.caption.weight(.bold))
-                            .foregroundStyle(SleepWidgetTheme.softCream)
+                            .foregroundStyle(SlumberWidgetTheme.softCream)
                             .lineLimit(1)
 
                         Spacer(minLength: 0)
@@ -346,7 +258,7 @@ struct SleepTrackerWidgetEntryView: View {
                     } else {
                         Text(awakeSummaryText(for: snapshot))
                             .font(.system(size: 14, weight: .semibold, design: .rounded))
-                            .foregroundStyle(SleepWidgetTheme.softCream)
+                            .foregroundStyle(SlumberWidgetTheme.softCream)
                             .lineLimit(2)
                             .minimumScaleFactor(0.8)
                     }
@@ -356,6 +268,224 @@ struct SleepTrackerWidgetEntryView: View {
                     toggleButton(for: snapshot, compact: true)
                 }
                 .padding(10)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                .background(
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .fill(Color.white.opacity(0.05))
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .strokeBorder(
+                            snapshot.isSleeping ? accent.border : Color.white.opacity(0.08),
+                            lineWidth: 1
+                        )
+                )
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    // MARK: Large (Single Baby — Sleep + Quick Trackers + Today's Summary)
+
+    private func singleBabyLargeView(for snapshot: BabySleepSnapshot) -> some View {
+        let accent = snapshot.accentColor
+        let isCompactTrackers = snapshot.enabledQuickTrackerCount >= 3
+
+        return VStack(alignment: .leading, spacing: isCompactTrackers ? 10 : 12) {
+            // Top Sleep Hero
+            HStack(alignment: .center, spacing: 12) {
+                VStack(alignment: .leading, spacing: 4) {
+                    statusHeader(for: snapshot, showName: snapshot.hasCustomName || entry.babies.count > 1)
+
+                    if let startTime = snapshot.activeSleepStart {
+                        sleepTimerText(for: snapshot)
+                            .font(.system(size: 30, weight: .bold, design: .rounded))
+                            .monospacedDigit()
+                            .foregroundStyle(snapshot.isPaused ? accent.color.opacity(0.7) : accent.color)
+                            .minimumScaleFactor(0.75)
+                            .lineLimit(1)
+
+                        Text("Started \(startTime.formatted(date: .omitted, time: .shortened))")
+                            .font(.caption2)
+                            .foregroundStyle(SlumberWidgetTheme.mutedText)
+                    } else {
+                        Text(awakeSummaryText(for: snapshot))
+                            .font(.system(size: 20, weight: .bold, design: .rounded))
+                            .foregroundStyle(SlumberWidgetTheme.softCream)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+
+                        if let lastEnd = snapshot.lastSleepEnd {
+                            Text("Woke at \(lastEnd.formatted(date: .omitted, time: .shortened))")
+                                .font(.caption2)
+                                .foregroundStyle(SlumberWidgetTheme.mutedText)
+                        } else {
+                            Text("Tap to begin tracking")
+                                .font(.caption2)
+                                .foregroundStyle(SlumberWidgetTheme.mutedText)
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+                if snapshot.isSleeping {
+                    VStack(spacing: 6) {
+                        pauseResumeButton(for: snapshot, compact: true)
+                        toggleButton(for: snapshot, compact: true)
+                    }
+                    .frame(width: 108)
+                } else {
+                    toggleButton(for: snapshot, compact: false)
+                        .frame(width: 120)
+                }
+            }
+
+            Rectangle()
+                .fill(SlumberWidgetTheme.divider)
+                .frame(height: 1)
+
+            // Middle: Opt-in Quick Trackers OR Today's Sleep Summary Cards
+            if snapshot.hasQuickTrackers {
+                WidgetQuickTrackersGrid(
+                    snapshot: snapshot,
+                    referenceDate: entry.date,
+                    compact: isCompactTrackers
+                )
+
+                Spacer(minLength: 0)
+
+                Rectangle()
+                    .fill(SlumberWidgetTheme.divider)
+                    .frame(height: 1)
+
+                HStack(spacing: 6) {
+                    Text("TODAY")
+                        .font(.system(size: 9, weight: .bold))
+                        .foregroundStyle(SlumberWidgetTheme.mutedText)
+                        .tracking(0.5)
+
+                    WidgetTodaySummaryStrip(snapshot: snapshot, includeSleep: true)
+                }
+            } else {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("TODAY'S SLEEP")
+                        .font(.caption2.weight(.bold))
+                        .foregroundStyle(SlumberWidgetTheme.mutedText)
+                        .tracking(0.5)
+
+                    HStack(spacing: 10) {
+                        largeStatCard(
+                            title: "Total Sleep",
+                            value: WidgetTimeFormatting.shortDuration(snapshot.todaySleepSeconds),
+                            symbol: "bed.double.fill",
+                            color: accent.color
+                        )
+                        largeStatCard(
+                            title: "Sessions",
+                            value: "\(snapshot.todaySleepSessionCount)",
+                            symbol: "moon.stars.fill",
+                            color: accent.color
+                        )
+                    }
+                }
+
+                Spacer(minLength: 0)
+
+                Text("Enable Diaper, Nursing, Bottle, or Pumping in Baby Profile for 1-tap quick logging here.")
+                    .font(.caption2)
+                    .foregroundStyle(SlumberWidgetTheme.mutedText.opacity(0.85))
+                    .lineLimit(2)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .padding(2)
+    }
+
+    private func largeStatCard(title: String, value: String, symbol: String, color: Color) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 5) {
+                Image(systemName: symbol)
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(color)
+                Text(title)
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(SlumberWidgetTheme.mutedText)
+            }
+
+            Text(value)
+                .font(.system(size: 24, weight: .bold, design: .rounded))
+                .monospacedDigit()
+                .foregroundStyle(SlumberWidgetTheme.softCream)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(12)
+        .background(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(SlumberWidgetTheme.surface)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(SlumberWidgetTheme.surfaceBorder, lineWidth: 1)
+        )
+    }
+
+    // MARK: Large (Multi-Baby Stacked Cards)
+
+    private func multiBabyLargeView(snapshots: [BabySleepSnapshot]) -> some View {
+        VStack(spacing: 10) {
+            ForEach(snapshots) { snapshot in
+                let accent = snapshot.accentColor
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(alignment: .center, spacing: 10) {
+                        VStack(alignment: .leading, spacing: 3) {
+                            HStack(spacing: 6) {
+                                Circle()
+                                    .fill(accent.color)
+                                    .frame(width: 8, height: 8)
+
+                                Text(statusTitle(for: snapshot, showName: true))
+                                    .font(.caption.weight(.bold))
+                                    .foregroundStyle(accent.color)
+                                    .textCase(.uppercase)
+                                    .tracking(0.4)
+                                    .lineLimit(1)
+                            }
+
+                            if snapshot.isSleeping {
+                                sleepTimerText(for: snapshot)
+                                    .font(.system(size: 24, weight: .bold, design: .rounded))
+                                    .monospacedDigit()
+                                    .foregroundStyle(snapshot.isPaused ? accent.color.opacity(0.7) : accent.color)
+                                    .lineLimit(1)
+                            } else {
+                                Text(awakeSummaryText(for: snapshot))
+                                    .font(.system(size: 16, weight: .semibold, design: .rounded))
+                                    .foregroundStyle(SlumberWidgetTheme.softCream)
+                                    .lineLimit(1)
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+
+                        HStack(spacing: 6) {
+                            if snapshot.isSleeping {
+                                pauseResumeIconButton(for: snapshot)
+                            }
+                            toggleButton(for: snapshot, compact: true)
+                                .frame(width: 78)
+                        }
+                    }
+
+                    Spacer(minLength: 0)
+
+                    Rectangle()
+                        .fill(SlumberWidgetTheme.divider)
+                        .frame(height: 1)
+
+                    WidgetTodaySummaryStrip(snapshot: snapshot, includeSleep: true)
+                }
+                .padding(12)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                 .background(
                     RoundedRectangle(cornerRadius: 14, style: .continuous)
@@ -452,29 +582,29 @@ struct SleepTrackerWidgetEntryView: View {
         }
     }
 
-    private func pauseResumeButton(for snapshot: BabySleepSnapshot) -> some View {
+    private func pauseResumeButton(for snapshot: BabySleepSnapshot, compact: Bool = false) -> some View {
         let accent = snapshot.accentColor
         return Button(intent: TogglePauseSleepIntent(
             babyID: snapshot.id,
             babyName: snapshot.name,
             colorToken: snapshot.colorToken
         )) {
-            HStack(spacing: 6) {
+            HStack(spacing: 5) {
                 Image(systemName: snapshot.isPaused ? "play.fill" : "pause.fill")
                     .font(.caption.weight(.semibold))
                 Text(snapshot.isPaused ? "Resume" : "Pause")
-                    .font(.subheadline.weight(.semibold))
+                    .font(compact ? .caption.weight(.semibold) : .subheadline.weight(.semibold))
             }
             .foregroundStyle(accent.color)
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 9)
-            .padding(.horizontal, 10)
+            .padding(.vertical, compact ? 7 : 9)
+            .padding(.horizontal, compact ? 8 : 10)
             .background(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                RoundedRectangle(cornerRadius: compact ? 10 : 12, style: .continuous)
                     .fill(accent.tint)
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                RoundedRectangle(cornerRadius: compact ? 10 : 12, style: .continuous)
                     .strokeBorder(accent.border, lineWidth: 1)
             )
         }
@@ -491,14 +621,14 @@ struct SleepTrackerWidgetEntryView: View {
             Image(systemName: snapshot.isPaused ? "play.fill" : "pause.fill")
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(accent.color)
-                .frame(width: 36)
-                .padding(.vertical, 9)
+                .frame(width: 34)
+                .padding(.vertical, 8)
                 .background(
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
                         .fill(accent.tint)
                 )
                 .overlay(
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
                         .strokeBorder(accent.border, lineWidth: 1)
                 )
         }
@@ -518,7 +648,7 @@ struct SleepTrackerWidgetEntryView: View {
                 Text(compact ? (snapshot.isSleeping ? "Wake" : "Sleep") : buttonTitle(for: snapshot))
                     .font(compact ? .caption.weight(.semibold) : .subheadline.weight(.semibold))
             }
-            .foregroundStyle(snapshot.isSleeping ? SleepWidgetTheme.softCream : accent.color)
+            .foregroundStyle(snapshot.isSleeping ? SlumberWidgetTheme.softCream : accent.color)
             .frame(maxWidth: .infinity)
             .padding(.vertical, compact ? 7 : 9)
             .padding(.horizontal, compact ? 8 : 10)
@@ -588,19 +718,12 @@ struct SleepTrackerWidget: Widget {
         ) { entry in
             SleepTrackerWidgetEntryView(entry: entry)
                 .containerBackground(for: .widget) {
-                    LinearGradient(
-                        colors: [
-                            SleepWidgetTheme.backgroundTop,
-                            SleepWidgetTheme.backgroundBottom
-                        ],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
+                    SlumberWidgetTheme.containerBackground
                 }
         }
         .configurationDisplayName("Sleep Tracker")
-        .description("Track baby sleep sessions directly from your Home Screen or Lock Screen.")
-        .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular])
+        .description("Track baby sleep sessions and quick trackers directly from your Home Screen or Lock Screen.")
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryRectangular])
     }
 }
 
@@ -611,19 +734,7 @@ struct SleepTrackerWidget: Widget {
 } timeline: {
     SleepTrackerEntry(
         date: .now,
-        babies: [
-            BabySleepSnapshot(
-                id: UUID(),
-                name: "Maya",
-                hasCustomName: true,
-                colorToken: BabyColor.amber.rawValue,
-                activeSleepStart: .now.addingTimeInterval(-35 * 60),
-                effectiveTimerStartDate: .now.addingTimeInterval(-35 * 60),
-                isPaused: false,
-                pausedElapsedSeconds: nil,
-                lastSleepEnd: nil
-            )
-        ],
+        babies: [BabySleepSnapshot.placeholder(name: "Maya", isSleeping: true)],
         isPinnedToSingleBaby: false
     )
 }
@@ -634,29 +745,19 @@ struct SleepTrackerWidget: Widget {
     SleepTrackerEntry(
         date: .now,
         babies: [
-            BabySleepSnapshot(
-                id: UUID(),
-                name: "Maya",
-                hasCustomName: true,
-                colorToken: BabyColor.amber.rawValue,
-                activeSleepStart: .now.addingTimeInterval(-35 * 60),
-                effectiveTimerStartDate: .now.addingTimeInterval(-35 * 60),
-                isPaused: false,
-                pausedElapsedSeconds: nil,
-                lastSleepEnd: nil
-            ),
-            BabySleepSnapshot(
-                id: UUID(),
-                name: "Leo",
-                hasCustomName: true,
-                colorToken: BabyColor.sky.rawValue,
-                activeSleepStart: nil,
-                effectiveTimerStartDate: nil,
-                isPaused: false,
-                pausedElapsedSeconds: nil,
-                lastSleepEnd: .now.addingTimeInterval(-80 * 60)
-            )
+            BabySleepSnapshot.placeholder(name: "Maya", colorToken: BabyColor.amber.rawValue, isSleeping: true),
+            BabySleepSnapshot.placeholder(name: "Leo", colorToken: BabyColor.sky.rawValue, isSleeping: false)
         ],
         isPinnedToSingleBaby: false
+    )
+}
+
+#Preview("Full Dashboard - Large", as: .systemLarge) {
+    SleepTrackerWidget()
+} timeline: {
+    SleepTrackerEntry(
+        date: .now,
+        babies: [BabySleepSnapshot.placeholder(name: "Maya", isSleeping: true, withQuickTrackers: true)],
+        isPinnedToSingleBaby: true
     )
 }

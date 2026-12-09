@@ -229,6 +229,11 @@ final class TrackingManager {
                 await activity.end(nil, dismissalPolicy: .immediate)
             }
         }
+        for activity in Activity<PumpActivityAttributes>.activities {
+            if activity.attributes.babyID == babyID || eventIDs.contains(activity.attributes.eventID) {
+                await activity.end(nil, dismissalPolicy: .immediate)
+            }
+        }
 
         // Keep at least one default baby record so tracking always stays zero-friction.
         _ = try fetchBabies()
@@ -255,6 +260,8 @@ final class TrackingManager {
             NotificationCenter.default.post(name: .slumberLocalDataDidChange, object: nil)
             if type == .sleep {
                 await endSleepLiveActivities(matching: activeEvent.id, babyID: targetBaby.id)
+            } else if type == .pump {
+                await endPumpLiveActivities(matching: activeEvent.id, babyID: targetBaby.id)
             }
             return activeEvent
         }
@@ -271,6 +278,8 @@ final class TrackingManager {
         NotificationCenter.default.post(name: .slumberLocalDataDidChange, object: nil)
         if type == .sleep {
             await startSleepLiveActivity(for: newEvent, baby: targetBaby)
+        } else if type == .pump {
+            await startPumpLiveActivity(for: newEvent, baby: targetBaby)
         }
         return newEvent
     }
@@ -437,6 +446,12 @@ final class TrackingManager {
             } else {
                 await updateSleepLiveActivities(for: event)
             }
+        } else if event.type == .pump {
+            if endTime != nil {
+                await endPumpLiveActivities(matching: event.id, babyID: event.baby?.id)
+            } else {
+                await updatePumpLiveActivities(for: event)
+            }
         }
     }
 
@@ -444,7 +459,7 @@ final class TrackingManager {
     func deleteEvent(_ event: TrackingEvent) async throws {
         let deletedEventID = event.id
         let babyID = event.baby?.id
-        let isSleep = event.type == .sleep
+        let eventType = event.type
 
         if let baby = event.baby {
             CloudSyncChangeQueue.enqueue(
@@ -462,8 +477,10 @@ final class TrackingManager {
         try modelContext.save()
         NotificationCenter.default.post(name: .slumberLocalDataDidChange, object: nil)
 
-        if isSleep {
+        if eventType == .sleep {
             await endSleepLiveActivities(matching: deletedEventID, babyID: babyID)
+        } else if eventType == .pump {
+            await endPumpLiveActivities(matching: deletedEventID, babyID: babyID)
         }
     }
 
@@ -519,6 +536,51 @@ final class TrackingManager {
             let matchesBaby = babyID != nil && activity.attributes.babyID == babyID
             let isLegacyUnscoped = activity.attributes.babyID == nil
             if matchesEvent || matchesBaby || isLegacyUnscoped {
+                await activity.end(nil, dismissalPolicy: .immediate)
+            }
+        }
+    }
+
+    private func startPumpLiveActivity(for event: TrackingEvent, baby: Baby) async {
+        await endPumpLiveActivities(matching: event.id, babyID: baby.id)
+        guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
+
+        let attributes = PumpActivityAttributes(
+            eventID: event.id,
+            babyID: baby.id,
+            babyName: baby.trimmedName,
+            babyColorToken: baby.colorToken
+        )
+        let contentState = PumpActivityAttributes.ContentState(
+            startTime: event.startTime,
+            isPumping: true
+        )
+        let content = ActivityContent(state: contentState, staleDate: nil)
+
+        _ = try? Activity<PumpActivityAttributes>.request(
+            attributes: attributes,
+            content: content,
+            pushType: nil
+        )
+    }
+
+    private func updatePumpLiveActivities(for event: TrackingEvent) async {
+        let contentState = PumpActivityAttributes.ContentState(
+            startTime: event.startTime,
+            isPumping: true
+        )
+        let content = ActivityContent(state: contentState, staleDate: nil)
+
+        for activity in Activity<PumpActivityAttributes>.activities where activity.attributes.eventID == event.id {
+            await activity.update(content)
+        }
+    }
+
+    private func endPumpLiveActivities(matching eventID: UUID, babyID: UUID?) async {
+        for activity in Activity<PumpActivityAttributes>.activities {
+            let matchesEvent = activity.attributes.eventID == eventID
+            let matchesBaby = babyID != nil && activity.attributes.babyID == babyID
+            if matchesEvent || matchesBaby {
                 await activity.end(nil, dismissalPolicy: .immediate)
             }
         }

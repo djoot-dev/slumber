@@ -12,7 +12,9 @@ import SwiftUI
 struct SlumberWidgetsBundle: WidgetBundle {
     var body: some Widget {
         SleepTrackerWidget()
+        QuickLogWidget()
         SleepLiveActivity()
+        PumpLiveActivity()
         SleepControlWidget()
         PauseSleepControlWidget()
     }
