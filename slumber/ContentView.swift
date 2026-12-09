@@ -883,7 +883,7 @@ struct ContentView: View {
 
         do {
             try await TrackingManager.shared.toggleEvent(type: .sleep, for: baby.id)
-            WidgetCenter.shared.reloadAllTimelines()
+            WidgetCenter.shared.reloadTimelines(ofKind: "SleepTrackerWidget")
             ControlCenter.shared.reloadAllControls()
             lastRefreshDate = Date()
         } catch {
@@ -898,7 +898,7 @@ struct ContentView: View {
 
         do {
             try await TrackingManager.shared.togglePause(type: .sleep, for: baby.id)
-            WidgetCenter.shared.reloadAllTimelines()
+            WidgetCenter.shared.reloadTimelines(ofKind: "SleepTrackerWidget")
             ControlCenter.shared.reloadAllControls()
             lastRefreshDate = Date()
         } catch {

@@ -12,6 +12,18 @@ final class SharedModelContainer: Sendable {
     let container: ModelContainer
 
     private init() {
+        do {
+            self.container = try Self.makeFreshContainer()
+        } catch {
+            fatalError("Failed to initialize SharedModelContainer: \(error)")
+        }
+    }
+
+    /// Creates a fresh `ModelContainer` backed by the shared App Group SQLite store.
+    ///
+    /// Widget and Control extensions use this for each reload so reads always reflect the latest
+    /// cross-process commits from the main app instead of a stale `ModelContext` or store row cache.
+    static func makeFreshContainer() throws -> ModelContainer {
         let schema = Schema([
             Baby.self,
             TrackingEvent.self
@@ -37,13 +49,9 @@ final class SharedModelContainer: Sendable {
             )
         }
 
-        do {
-            self.container = try ModelContainer(
-                for: schema,
-                configurations: [configuration]
-            )
-        } catch {
-            fatalError("Failed to initialize SharedModelContainer: \(error)")
-        }
+        return try ModelContainer(
+            for: schema,
+            configurations: [configuration]
+        )
     }
 }

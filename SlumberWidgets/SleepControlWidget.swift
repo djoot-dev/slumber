@@ -1,4 +1,5 @@
 import AppIntents
+import SwiftData
 import SwiftUI
 import WidgetKit
 
@@ -19,9 +20,12 @@ struct SleepControlProvider: AppIntentControlValueProvider {
         )
     }
 
+    @MainActor
     func currentValue(configuration: SelectBabyControlIntent) async throws -> SleepControlState {
-        let targetBaby = try await TrackingManager.shared.resolveBaby(id: configuration.baby?.id)
-        let activeSleep = try await TrackingManager.shared.fetchActiveEvent(type: .sleep, for: targetBaby.id)
+        let container = try SharedModelContainer.makeFreshContainer()
+        let manager = TrackingManager(modelContext: ModelContext(container))
+        let targetBaby = try manager.resolveBaby(id: configuration.baby?.id)
+        let activeSleep = try await manager.fetchActiveEvent(type: .sleep, for: targetBaby.id)
         let entity = BabyEntity(
             id: targetBaby.id,
             name: targetBaby.displayName(),
@@ -73,9 +77,12 @@ struct PauseSleepControlProvider: AppIntentControlValueProvider {
         PauseSleepControlState(isSleeping: true, isPaused: false, baby: configuration.baby)
     }
 
+    @MainActor
     func currentValue(configuration: SelectBabyControlIntent) async throws -> PauseSleepControlState {
-        let targetBaby = try await TrackingManager.shared.resolveBaby(id: configuration.baby?.id)
-        let activeSleep = try await TrackingManager.shared.fetchActiveEvent(type: .sleep, for: targetBaby.id)
+        let container = try SharedModelContainer.makeFreshContainer()
+        let manager = TrackingManager(modelContext: ModelContext(container))
+        let targetBaby = try manager.resolveBaby(id: configuration.baby?.id)
+        let activeSleep = try await manager.fetchActiveEvent(type: .sleep, for: targetBaby.id)
         let entity = BabyEntity(
             id: targetBaby.id,
             name: targetBaby.displayName(),

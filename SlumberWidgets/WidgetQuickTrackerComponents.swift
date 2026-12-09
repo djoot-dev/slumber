@@ -1,5 +1,6 @@
 import AppIntents
 import Foundation
+import SwiftData
 import SwiftUI
 import WidgetKit
 
@@ -350,7 +351,13 @@ enum WidgetSnapshotLoader {
         at date: Date
     ) async -> (babies: [BabySleepSnapshot], isPinned: Bool) {
         do {
-            let allBabies = try TrackingManager.shared.fetchBabies()
+            // Open a fresh container/context per reload so cross-process writes from the main app
+            // (including LiveActivityIntents like ToggleSleepIntent) are immediately visible.
+            let container = try SharedModelContainer.makeFreshContainer()
+            let context = ModelContext(container)
+            let manager = TrackingManager(modelContext: context)
+
+            let allBabies = try manager.fetchBabies()
             let targetBabies: [Baby]
             let isPinned: Bool
 
@@ -363,6 +370,12 @@ enum WidgetSnapshotLoader {
                 isPinned = false
             }
 
+            var eventsDescriptor = FetchDescriptor<TrackingEvent>(
+                sortBy: [SortDescriptor(\.startTime, order: .reverse)]
+            )
+            eventsDescriptor.fetchLimit = max(targetBabies.count * 60, 120)
+            let recentEvents = try context.fetch(eventsDescriptor)
+
             let calendar = Calendar.current
             let startOfToday = calendar.startOfDay(for: date)
             let volumeUnit = BabyProfileStore.volumeUnit
@@ -371,7 +384,7 @@ enum WidgetSnapshotLoader {
             var snapshots: [BabySleepSnapshot] = []
             for baby in targetBabies {
                 let fallbackIndex = allBabies.firstIndex(where: { $0.id == baby.id }) ?? 0
-                let recent = try await TrackingManager.shared.fetchRecentEvents(limit: 60, for: baby.id)
+                let recent = Array(recentEvents.filter { $0.baby?.id == baby.id }.prefix(60))
                 let activeSleep = recent.first { $0.type == .sleep && $0.isActive }
                 let pausedSeconds: Int? = if let activeSleep, activeSleep.isPaused {
                     Int(activeSleep.duration(at: activeSleep.pausedAt ?? date))

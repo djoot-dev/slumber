@@ -1,5 +1,6 @@
 import AppIntents
 import Foundation
+import SwiftData
 import WidgetKit
 
 // MARK: - Baby AppEntity
@@ -26,21 +27,11 @@ struct BabyEntity: AppEntity, Sendable {
 
 struct BabyEntityQuery: EntityQuery {
     @MainActor
-    func entities(for identifiers: [BabyEntity.ID]) async throws -> [BabyEntity] {
-        let babies = try TrackingManager.shared.fetchBabies()
-        return babies.enumerated().compactMap { index, baby in
-            guard identifiers.contains(baby.id) else { return nil }
-            return BabyEntity(
-                id: baby.id,
-                name: baby.displayName(fallbackIndex: index),
-                colorToken: baby.colorToken
-            )
-        }
-    }
-
-    @MainActor
-    func suggestedEntities() async throws -> [BabyEntity] {
-        let babies = try TrackingManager.shared.fetchBabies()
+    private func fetchFreshBabyEntities() throws -> [BabyEntity] {
+        let container = try SharedModelContainer.makeFreshContainer()
+        let context = ModelContext(container)
+        let manager = TrackingManager(modelContext: context)
+        let babies = try manager.fetchBabies()
         return babies.enumerated().map { index, baby in
             BabyEntity(
                 id: baby.id,
@@ -51,16 +42,19 @@ struct BabyEntityQuery: EntityQuery {
     }
 
     @MainActor
+    func entities(for identifiers: [BabyEntity.ID]) async throws -> [BabyEntity] {
+        let entities = try fetchFreshBabyEntities()
+        return entities.filter { identifiers.contains($0.id) }
+    }
+
+    @MainActor
+    func suggestedEntities() async throws -> [BabyEntity] {
+        try fetchFreshBabyEntities()
+    }
+
+    @MainActor
     func defaultResult() async -> BabyEntity? {
-        guard let babies = try? TrackingManager.shared.fetchBabies(),
-              let first = babies.first else {
-            return nil
-        }
-        return BabyEntity(
-            id: first.id,
-            name: first.displayName(fallbackIndex: 0),
-            colorToken: first.colorToken
-        )
+        try? fetchFreshBabyEntities().first
     }
 }
 
@@ -146,7 +140,7 @@ struct ToggleSleepIntent: AppIntent, LiveActivityIntent {
         }
 
         try await TrackingManager.shared.toggleEvent(type: .sleep, for: targetBabyID)
-        WidgetCenter.shared.reloadAllTimelines()
+        WidgetCenter.shared.reloadTimelines(ofKind: "SleepTrackerWidget")
         ControlCenter.shared.reloadAllControls()
         return .result()
     }
@@ -200,7 +194,7 @@ struct TogglePauseSleepIntent: AppIntent, LiveActivityIntent {
         }
 
         try await TrackingManager.shared.togglePause(type: .sleep, for: targetBabyID)
-        WidgetCenter.shared.reloadAllTimelines()
+        WidgetCenter.shared.reloadTimelines(ofKind: "SleepTrackerWidget")
         ControlCenter.shared.reloadAllControls()
         return .result()
     }
@@ -232,7 +226,7 @@ struct SetSleepStateIntent: SetValueIntent, LiveActivityIntent {
         if value != isCurrentlySleeping {
             try await TrackingManager.shared.toggleEvent(type: .sleep, for: targetBaby.id)
         }
-        WidgetCenter.shared.reloadAllTimelines()
+        WidgetCenter.shared.reloadTimelines(ofKind: "SleepTrackerWidget")
         ControlCenter.shared.reloadAllControls()
         return .result()
     }
