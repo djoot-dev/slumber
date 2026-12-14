@@ -90,9 +90,9 @@ struct PumpLiveActivity: Widget {
     static func statusTitle(babyName: String) -> String {
         let trimmed = babyName.trimmingCharacters(in: .whitespacesAndNewlines)
         if trimmed.isEmpty {
-            return "Pumping"
+            return String(localized: "Pumping")
         }
-        return "\(trimmed) · Pumping"
+        return String(localized: "\(trimmed) · Pumping")
     }
 }
 

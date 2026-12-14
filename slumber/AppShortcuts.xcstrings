@@ -1,0 +1,141 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "Log sleep in ${applicationName}" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "da" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Log søvn i ${applicationName}",
+              "Registrer søvn i ${applicationName}"
+            ]
+          }
+        },
+        "en" : {
+          "stringSet" : {
+            "state" : "new",
+            "values" : [
+              "Log sleep in ${applicationName}"
+            ]
+          }
+        }
+      }
+    },
+    "Pause sleep in ${applicationName}" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "da" : {
+          "stringSet" : {
+            "state" : "needs_review",
+            "values" : [
+              "Sæt søvn på pause i ${applicationName}",
+              "Pause søvn i ${applicationName}"
+            ]
+          }
+        },
+        "en" : {
+          "stringSet" : {
+            "state" : "new",
+            "values" : [
+              "Pause sleep in ${applicationName}",
+              "Resume sleep in ${applicationName}"
+            ]
+          }
+        }
+      }
+    },
+    "Resume sleep in ${applicationName}" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "da" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Genoptag søvn i ${applicationName}",
+              "Fortsæt søvn i ${applicationName}"
+            ]
+          }
+        },
+        "en" : {
+          "stringSet" : {
+            "state" : "new",
+            "values" : [
+              "Resume sleep in ${applicationName}"
+            ]
+          }
+        }
+      }
+    },
+    "Start sleep in ${applicationName}" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "da" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Start søvn i ${applicationName}"
+            ]
+          }
+        },
+        "en" : {
+          "stringSet" : {
+            "state" : "new",
+            "values" : [
+              "Start sleep in ${applicationName}"
+            ]
+          }
+        }
+      }
+    },
+    "Stop sleep in ${applicationName}" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "da" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Stop søvn i ${applicationName}",
+              "Afslut søvn i ${applicationName}"
+            ]
+          }
+        },
+        "en" : {
+          "stringSet" : {
+            "state" : "new",
+            "values" : [
+              "Stop sleep in ${applicationName}"
+            ]
+          }
+        }
+      }
+    },
+    "Toggle sleep in ${applicationName}" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "da" : {
+          "stringSet" : {
+            "state" : "needs_review",
+            "values" : [
+              "Skift søvn i ${applicationName}",
+              "Start eller stop søvn i ${applicationName}"
+            ]
+          }
+        },
+        "en" : {
+          "stringSet" : {
+            "state" : "new",
+            "values" : [
+              "Toggle sleep in ${applicationName}",
+              "Start sleep in ${applicationName}",
+              "Stop sleep in ${applicationName}",
+              "Log sleep in ${applicationName}"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

@@ -233,17 +233,17 @@ struct TrendsView: View {
     private func tabLabel(for tab: TrendsTab) -> String {
         switch tab {
         case .sleep:
-            return "Sleep"
+            return String(localized: "Sleep")
         case .volume:
             if isBottleEnabled && isPumpEnabled {
-                return "Feeding"
+                return String(localized: "Feeding")
             } else if isBottleEnabled {
-                return "Bottle"
+                return String(localized: "Bottle")
             } else {
-                return "Pumping"
+                return String(localized: "Pumping")
             }
         case .diapers:
-            return "Diapers"
+            return String(localized: "Diapers")
         }
     }
 
@@ -346,7 +346,7 @@ struct TrendsView: View {
                 statTile(
                     title: "Longest",
                     value: formatHours(summary.longestStretchHours),
-                    subtitle: "\(summary.daysWithData) active \(summary.daysWithData == 1 ? "day" : "days")"
+                    subtitle: "\(summary.daysWithData) active days"
                 )
             }
         }
@@ -354,7 +354,7 @@ struct TrendsView: View {
         .slumberCard()
     }
 
-    private func statTile(title: String, value: String, subtitle: String) -> some View {
+    private func statTile(title: LocalizedStringKey, value: String, subtitle: LocalizedStringKey) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title)
                 .font(.caption.weight(.medium))
@@ -392,7 +392,7 @@ struct TrendsView: View {
                         .foregroundStyle(SlumberTheme.textPrimary)
 
                     if let selected = selectedDailyTotal {
-                        Text("\(dayCalloutLabel(for: selected.day)) · \(formatHours(selected.totalHours)) (\(selected.sessionCount) \(selected.sessionCount == 1 ? "session" : "sessions"))")
+                        Text("\(dayCalloutLabel(for: selected.day)) · \(formatHours(selected.totalHours)) (\(selected.sessionCount) sessions)")
                             .font(.caption.weight(.medium))
                             .foregroundStyle(SlumberTheme.amber)
                     } else {
@@ -467,7 +467,7 @@ struct TrendsView: View {
         }
     }
 
-    private func legendDot(color: Color, label: String) -> some View {
+    private func legendDot(color: Color, label: LocalizedStringKey) -> some View {
         HStack(spacing: 5) {
             Circle()
                 .fill(color)
@@ -496,7 +496,7 @@ struct TrendsView: View {
                         .foregroundStyle(SlumberTheme.textPrimary)
 
                     if let selectedDay, let feedCount = selectedDayFeedCount, canShowFeedOverlay && showFeedOverlay {
-                        Text("\(dayCalloutLabel(for: selectedDay)) · \(feedCount) \(feedCount == 1 ? "feed" : "feeds") logged")
+                        Text("\(dayCalloutLabel(for: selectedDay)) · \(feedCount) feeds logged")
                             .font(.caption.weight(.medium))
                             .foregroundStyle(QuickTrackerPalette.bottle)
                     } else if canShowFeedOverlay && showFeedOverlay {
@@ -649,11 +649,11 @@ struct TrendsView: View {
             if bottleSummary.hasAnyData {
                 volumeCard(
                     title: "Daily Bottle",
+                    perUnitTitle: "Per Bottle",
                     summary: bottleSummary,
                     selectedTotal: selectedBottleTotal,
                     accent: QuickTrackerPalette.bottle,
-                    singularUnit: "bottle",
-                    pluralUnit: "bottles",
+                    isBottle: true,
                     showSideSplit: false
                 )
             } else {
@@ -670,11 +670,11 @@ struct TrendsView: View {
             if pumpSummary.hasAnyData {
                 volumeCard(
                     title: "Daily Pumping",
+                    perUnitTitle: "Per Session",
                     summary: pumpSummary,
                     selectedTotal: selectedPumpTotal,
                     accent: QuickTrackerPalette.pump,
-                    singularUnit: "session",
-                    pluralUnit: "sessions",
+                    isBottle: false,
                     showSideSplit: true
                 )
             } else {
@@ -689,22 +689,22 @@ struct TrendsView: View {
     }
 
     private func volumeCard(
-        title: String,
+        title: LocalizedStringKey,
+        perUnitTitle: LocalizedStringKey,
         summary: VolumeTrendsSummary,
         selectedTotal: DailyVolumeTotal?,
         accent: Color,
-        singularUnit: String,
-        pluralUnit: String,
+        isBottle: Bool,
         showSideSplit: Bool
     ) -> some View {
         let avgDailyDisplay = formatVolume(summary.averageDailyMl)
         let avgPerSessionDisplay = formatVolume(summary.averagePerSessionMl)
         let sessionsPerDay = formatDecimal(summary.averageSessionsPerDay)
-        let secondarySubtitle: String = {
+        let secondarySubtitle: LocalizedStringKey = {
             if showSideSplit && (summary.averageLeftMl > 0 || summary.averageRightMl > 0) {
                 return "L \(formatVolumeValue(summary.averageLeftMl)) · R \(formatVolumeValue(summary.averageRightMl)) \(volumeUnit.label)"
             }
-            return "\(summary.daysWithData) active \(summary.daysWithData == 1 ? "day" : "days")"
+            return "\(summary.daysWithData) active days"
         }()
 
         return VStack(alignment: .leading, spacing: 14) {
@@ -714,10 +714,15 @@ struct TrendsView: View {
                     .foregroundStyle(SlumberTheme.textPrimary)
 
                 if let selected = selectedTotal {
-                    let countLabel = selected.sessionCount == 1 ? singularUnit : pluralUnit
-                    Text("\(dayCalloutLabel(for: selected.day)) · \(volumeUnit.format(ml: selected.totalMl)) (\(selected.sessionCount) \(countLabel))")
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(accent)
+                    if isBottle {
+                        Text("\(dayCalloutLabel(for: selected.day)) · \(volumeUnit.format(ml: selected.totalMl)) (\(selected.sessionCount) bottles)")
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(accent)
+                    } else {
+                        Text("\(dayCalloutLabel(for: selected.day)) · \(volumeUnit.format(ml: selected.totalMl)) (\(selected.sessionCount) sessions)")
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(accent)
+                    }
                 } else {
                     Text("Avg \(avgDailyDisplay) / day · Tap a bar to inspect")
                         .font(.caption)
@@ -729,11 +734,11 @@ struct TrendsView: View {
                 statTile(
                     title: "Daily Avg",
                     value: avgDailyDisplay,
-                    subtitle: "\(sessionsPerDay) \(pluralUnit) / day"
+                    subtitle: isBottle ? "\(sessionsPerDay) bottles / day" : "\(sessionsPerDay) sessions / day"
                 )
 
                 statTile(
-                    title: "Per \(singularUnit.capitalized)",
+                    title: perUnitTitle,
                     value: avgPerSessionDisplay,
                     subtitle: secondarySubtitle
                 )
@@ -821,7 +826,7 @@ struct TrendsView: View {
                 statTile(
                     title: "Wet / Day",
                     value: formatDecimal(diaperSummary.averageDailyWet),
-                    subtitle: "\(diaperSummary.todayWetCount) wet today · \(diaperSummary.daysWithData) active \(diaperSummary.daysWithData == 1 ? "day" : "days")"
+                    subtitle: "\(diaperSummary.todayWetCount) wet today · \(diaperSummary.daysWithData) active days"
                 )
             }
         }
@@ -838,8 +843,7 @@ struct TrendsView: View {
                         .foregroundStyle(SlumberTheme.textPrimary)
 
                     if let selected = selectedDiaperTotal {
-                        let diaperLabel = selected.totalCount == 1 ? "diaper" : "diapers"
-                        Text("\(dayCalloutLabel(for: selected.day)) · \(selected.totalCount) \(diaperLabel) (\(selected.totalWetCount) wet · \(selected.totalDirtyCount) dirty)")
+                        Text("\(dayCalloutLabel(for: selected.day)) · \(selected.totalCount) diapers (\(selected.totalWetCount) wet · \(selected.totalDirtyCount) dirty)")
                             .font(.caption.weight(.medium))
                             .foregroundStyle(QuickTrackerPalette.wet)
                     } else {
@@ -924,7 +928,7 @@ struct TrendsView: View {
         )
     }
 
-    private func trackerEmptyStateCard(icon: String, accent: Color, title: String, message: String) -> some View {
+    private func trackerEmptyStateCard(icon: String, accent: Color, title: LocalizedStringKey, message: LocalizedStringKey) -> some View {
         VStack(spacing: 10) {
             Image(systemName: icon)
                 .font(.title)
@@ -977,19 +981,19 @@ struct TrendsView: View {
 
     private func dayCalloutLabel(for date: Date) -> String {
         if Calendar.current.isDateInToday(date) {
-            return "Today"
+            return String(localized: "Today")
         } else if Calendar.current.isDateInYesterday(date) {
-            return "Yesterday"
+            return String(localized: "Yesterday")
         }
         return date.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())
     }
 
     private func hourAxisLabel(_ yValue: Int) -> String {
         switch 24 - yValue {
-        case 0, 24: "12a"
-        case 6: "6a"
-        case 12: "12p"
-        case 18: "6p"
+        case 0, 24: String(localized: "12a")
+        case 6: String(localized: "6a")
+        case 12: String(localized: "12p")
+        case 18: String(localized: "6p")
         default: "\(24 - yValue)"
         }
     }
@@ -1013,10 +1017,7 @@ struct TrendsView: View {
 
     private func formatDecimal(_ value: Double) -> String {
         let rounded = (value * 10).rounded() / 10
-        if rounded.truncatingRemainder(dividingBy: 1) == 0 {
-            return "\(Int(rounded))"
-        }
-        return String(format: "%.1f", rounded)
+        return rounded.formatted(.number.precision(.fractionLength(0...1)))
     }
 }
 

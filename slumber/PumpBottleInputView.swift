@@ -43,7 +43,7 @@ struct PumpBottleInputView: View {
 
             HStack(spacing: 10) {
                 DraggableVolumeBottle(
-                    label: "Left",
+                    label: String(localized: "Left"),
                     volumeMl: $leftMl,
                     unit: unit,
                     maxMl: VolumeUnit.maxPerSideMl,
@@ -51,7 +51,7 @@ struct PumpBottleInputView: View {
                 )
 
                 DraggableVolumeBottle(
-                    label: "Right",
+                    label: String(localized: "Right"),
                     volumeMl: $rightMl,
                     unit: unit,
                     maxMl: VolumeUnit.maxPerSideMl,
@@ -94,7 +94,7 @@ struct PumpBottleInputView: View {
 struct BottleVolumeInputView: View {
     @Binding var volumeMl: Int
     let unit: VolumeUnit
-    var headerTitle: String? = "Bottle Amount"
+    var headerTitle: String? = String(localized: "Bottle Amount")
     var onCancel: (() -> Void)? = nil
     var onSave: (() -> Void)? = nil
 
@@ -121,7 +121,7 @@ struct BottleVolumeInputView: View {
             }
 
             DraggableVolumeBottle(
-                label: "Bottle",
+                label: String(localized: "Bottle"),
                 volumeMl: $volumeMl,
                 unit: unit,
                 maxMl: VolumeUnit.maxBottleMl,

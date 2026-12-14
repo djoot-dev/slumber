@@ -39,7 +39,7 @@ final class SleepNotificationManager {
     func registerCategories() {
         let startSleepAction = UNNotificationAction(
             identifier: Self.startSleepActionID,
-            title: "Start Sleep",
+            title: String(localized: "Start Sleep"),
             options: []
         )
 
@@ -221,7 +221,9 @@ final class SleepNotificationManager {
             guard delay > 5 else { return }
 
             let content = UNMutableNotificationContent()
-            content.title = isBedtime ? "Bedtime window opening" : "Nap window opening"
+            content.title = isBedtime
+                ? String(localized: "Bedtime window opening")
+                : String(localized: "Nap window opening")
             content.body = notificationBody(
                 for: baby,
                 windowStart: windowStart,
@@ -265,12 +267,15 @@ final class SleepNotificationManager {
         let startText = windowStart.formatted(date: .omitted, time: .shortened)
         let endText = windowEnd.formatted(date: .omitted, time: .shortened)
         let targetText = targetTime.formatted(date: .omitted, time: .shortened)
-        let kind = isBedtime ? "bedtime" : "nap"
 
         if baby.hasName {
-            return "\(baby.trimmedName)'s \(kind) window is \(startText)–\(endText) (target ~\(targetText))."
+            if isBedtime {
+                return String(localized: "\(baby.trimmedName)'s bedtime window is \(startText)–\(endText) (target ~\(targetText)).")
+            } else {
+                return String(localized: "\(baby.trimmedName)'s nap window is \(startText)–\(endText) (target ~\(targetText)).")
+            }
         } else {
-            return "Good time to watch for sleepy cues: \(startText)–\(endText) (target ~\(targetText))."
+            return String(localized: "Good time to watch for sleepy cues: \(startText)–\(endText) (target ~\(targetText)).")
         }
     }
 

@@ -1,0 +1,3801 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "": {
+      "shouldTranslate": false
+    },
+    "%@": {
+      "shouldTranslate": false
+    },
+    "%@ Overview": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ oversigt"
+          }
+        }
+      }
+    },
+    "%@ ago": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "for %@ siden"
+          }
+        }
+      }
+    },
+    "%@ bottles / day": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ flasker / dag"
+          }
+        }
+      }
+    },
+    "%@ is sleeping": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ sover"
+          }
+        }
+      }
+    },
+    "%@ night · %@ day": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ nat · %2$@ dag"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@ night · %2$@ day"
+          }
+        }
+      }
+    },
+    "%@ past": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ over tid"
+          }
+        }
+      }
+    },
+    "%@ sessions / day": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ sessioner / dag"
+          }
+        }
+      }
+    },
+    "%@ volume": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ mængde"
+          }
+        }
+      }
+    },
+    "%@ wet · %@ dirty": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ våde · %2$@ beskidte"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@ wet · %2$@ dirty"
+          }
+        }
+      }
+    },
+    "%@ · %@ (%lld bottles)": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$@ (%#@arg3@)"
+          },
+          "substitutions": {
+            "arg3": {
+              "argNum": 3,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg flaske"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg flasker"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$@ (%#@arg3@)"
+          },
+          "substitutions": {
+            "arg3": {
+              "argNum": 3,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg bottle"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg bottles"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%@ · %@ (%lld sessions)": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$@ (%#@arg3@)"
+          },
+          "substitutions": {
+            "arg3": {
+              "argNum": 3,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg session"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg sessioner"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$@ (%#@arg3@)"
+          },
+          "substitutions": {
+            "arg3": {
+              "argNum": 3,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg session"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg sessions"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%@ · %@ · L %@ · R %@": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$@ · V %3$@ · H %4$@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@ · %2$@ · L %3$@ · R %4$@"
+          }
+        }
+      }
+    },
+    "%@ · %@ · Wake window ~%@": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$@ · Vågentid ~%3$@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@ · %2$@ · Wake window ~%3$@"
+          }
+        }
+      }
+    },
+    "%@ · %lld diapers (%lld wet · %lld dirty)": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %#@arg2@ (%3$lld våde · %4$lld beskidte)"
+          },
+          "substitutions": {
+            "arg2": {
+              "argNum": 2,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg ble"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg bleer"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %#@arg2@ (%3$lld wet · %4$lld dirty)"
+          },
+          "substitutions": {
+            "arg2": {
+              "argNum": 2,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg diaper"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg diapers"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%@ · %lld feeds logged": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %#@arg2@ logget"
+          },
+          "substitutions": {
+            "arg2": {
+              "argNum": 2,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg madning"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg madninger"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %#@arg2@ logged"
+          },
+          "substitutions": {
+            "arg2": {
+              "argNum": 2,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg feed"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg feeds"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%@ · Last %@": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · Sidst %2$@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@ · Last %2$@"
+          }
+        }
+      }
+    },
+    "%@ · Paused": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · Pause"
+          }
+        }
+      }
+    },
+    "%@ · Pumping": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · Pumper"
+          }
+        }
+      }
+    },
+    "%@ · Quick Log": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · Hurtig log"
+          }
+        }
+      }
+    },
+    "%@ · Typical nap ~%@": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · Typisk lur ~%2$@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@ · Typical nap ~%2$@"
+          }
+        }
+      }
+    },
+    "%@ · Typical night": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · Typisk nat"
+          }
+        }
+      }
+    },
+    "%@ – Ongoing": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ – Igangværende"
+          }
+        }
+      }
+    },
+    "%@ – Paused": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ – Pause"
+          }
+        }
+      }
+    },
+    "%@'s bedtime window is %@–%@ (target ~%@).": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@s sengetidsvindue er %2$@–%3$@ (mål ~%4$@)."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@'s bedtime window is %2$@–%3$@ (target ~%4$@)."
+          }
+        }
+      }
+    },
+    "%@'s nap window is %@–%@ (target ~%@).": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@s lurvindue er %2$@–%3$@ (mål ~%4$@)."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@'s nap window is %2$@–%3$@ (target ~%4$@)."
+          }
+        }
+      }
+    },
+    "%@?": {
+      "shouldTranslate": false
+    },
+    "%lld": {
+      "shouldTranslate": false
+    },
+    "%lld Babies": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld babyer"
+          }
+        }
+      }
+    },
+    "%lld active days": {
+      "localizations": {
+        "da": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld aktiv dag"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld aktive dage"
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld active day"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld active days"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld days": {
+      "localizations": {
+        "da": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld dag"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld dage"
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld day"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld days"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld months": {
+      "localizations": {
+        "da": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld måned"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld måneder"
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld month"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld months"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld weeks": {
+      "localizations": {
+        "da": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld uge"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld uger"
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld week"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld weeks"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld wet today · %lld active days": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld våde i dag · %#@arg2@"
+          },
+          "substitutions": {
+            "arg2": {
+              "argNum": 2,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg aktiv dag"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg aktive dage"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld wet today · %#@arg2@"
+          },
+          "substitutions": {
+            "arg2": {
+              "argNum": 2,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg active day"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg active days"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld years": {
+      "localizations": {
+        "da": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld år"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld år"
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld year"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld years"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld yr %lld mo": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld år %2$lld mdr."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$lld yr %2$lld mo"
+          }
+        }
+      }
+    },
+    "%lldW · %lldD": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lldV · %2$lldB"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$lldW · %2$lldD"
+          }
+        }
+      }
+    },
+    "%lldW·%lldD": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lldV·%2$lldB"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$lldW·%2$lldD"
+          }
+        }
+      }
+    },
+    "%lldh": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lldt"
+          }
+        }
+      }
+    },
+    "%lldh %lldm": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lldt %2$lldm"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$lldh %2$lldm"
+          }
+        }
+      }
+    },
+    "%lldh %lldm ago": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "for %1$lldt %2$lldm siden"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$lldh %2$lldm ago"
+          }
+        }
+      }
+    },
+    "%lldh ago": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "for %lldt siden"
+          }
+        }
+      }
+    },
+    "%lldm": {
+      "shouldTranslate": false
+    },
+    "%lldm ago": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "for %lldm siden"
+          }
+        }
+      }
+    },
+    "+%lldm": {
+      "shouldTranslate": false
+    },
+    "1-tap L, R, or Both instant log": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Log V, H eller Begge med ét tryk"
+          }
+        }
+      }
+    },
+    "1-tap Wet, Dirty, or Both pill": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Log Våd, Beskidt eller Begge med ét tryk"
+          }
+        }
+      }
+    },
+    "1-tap usual amount & draggable adjuster": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Log sædvanlig mængde med ét tryk eller træk for at justere"
+          }
+        }
+      }
+    },
+    "12a": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "00"
+          }
+        }
+      }
+    },
+    "12p": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "12"
+          }
+        }
+      }
+    },
+    "14D": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "14D"
+          }
+        }
+      }
+    },
+    "24-Hour Rhythm": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Døgnrytme"
+          }
+        }
+      }
+    },
+    "24-Hour Sleep Rhythm": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Døgnets søvnrytme"
+          }
+        }
+      }
+    },
+    "30D": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "30D"
+          }
+        }
+      }
+    },
+    "6a": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "06"
+          }
+        }
+      }
+    },
+    "6p": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "18"
+          }
+        }
+      }
+    },
+    "7D": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "7D"
+          }
+        }
+      }
+    },
+    "ACTIVE": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AKTIV"
+          }
+        }
+      }
+    },
+    "Add": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tilføj"
+          }
+        }
+      }
+    },
+    "Add Another Baby": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tilføj en baby mere"
+          }
+        }
+      }
+    },
+    "Add Baby": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tilføj baby"
+          }
+        }
+      }
+    },
+    "Add birth date or log 3 sleeps to unlock predictions.": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tilføj fødselsdato eller log 3 søvnperioder for at få forudsigelser."
+          }
+        }
+      }
+    },
+    "Adjust End": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Juster sluttid"
+          }
+        }
+      }
+    },
+    "Adjust Start": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Juster starttid"
+          }
+        }
+      }
+    },
+    "Adjust Time": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Juster tidspunkt"
+          }
+        }
+      }
+    },
+    "Adjust bottle amount": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Juster flaskemængde"
+          }
+        }
+      }
+    },
+    "Age not set": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alder ikke angivet"
+          }
+        }
+      }
+    },
+    "Age-based": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aldersbaseret"
+          }
+        }
+      }
+    },
+    "All": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle"
+          }
+        }
+      }
+    },
+    "Amber": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rav"
+          }
+        }
+      }
+    },
+    "Amount": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mængde"
+          }
+        }
+      }
+    },
+    "Average": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gennemsnit"
+          }
+        }
+      }
+    },
+    "Avg %@ / day · Tap a bar to inspect": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gns. %@ / dag · Tryk på en søjle for detaljer"
+          }
+        }
+      }
+    },
+    "Awake": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vågen"
+          }
+        }
+      }
+    },
+    "Awake for %@": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vågen i %@"
+          }
+        }
+      }
+    },
+    "Awake for %lldh": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vågen i %lldt"
+          }
+        }
+      }
+    },
+    "Awake for %lldh %lldm": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vågen i %1$lldt %2$lldm"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Awake for %1$lldh %2$lldm"
+          }
+        }
+      }
+    },
+    "Awake for %lldm": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vågen i %lldm"
+          }
+        }
+      }
+    },
+    "Babies": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Babyer"
+          }
+        }
+      }
+    },
+    "Baby": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Baby"
+          }
+        }
+      }
+    },
+    "Baby %lld": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Baby %lld"
+          }
+        }
+      }
+    },
+    "Baby Profile": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Babyprofil"
+          }
+        }
+      }
+    },
+    "Baby is sleeping": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Baby sover"
+          }
+        }
+      }
+    },
+    "Bedtime window opening": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sengetidsvindue åbner"
+          }
+        }
+      }
+    },
+    "Birth Date": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fødselsdato"
+          }
+        }
+      }
+    },
+    "Blended": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kombineret"
+          }
+        }
+      }
+    },
+    "Both": {
+      "comment": "Label for both nursing sides",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Begge"
+          }
+        }
+      }
+    },
+    "Bottle": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Flaske"
+          }
+        }
+      }
+    },
+    "Bottle Amount": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Flaskemængde"
+          }
+        }
+      }
+    },
+    "Bottle · %@": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Flaske · %@"
+          }
+        }
+      }
+    },
+    "Cancel": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Annuller"
+          }
+        }
+      }
+    },
+    "Choose which baby this control tracks.": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vælg hvilken baby denne knap sporer."
+          }
+        }
+      }
+    },
+    "Choose which baby to display, or leave empty to show all automatically.": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vælg hvilken baby der skal vises, eller lad feltet være tomt for at vise alle automatisk."
+          }
+        }
+      }
+    },
+    "Color": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Farve"
+          }
+        }
+      }
+    },
+    "Compact one-tap logging for Diapers, Nursing, Bottle, and Pumping.": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kompakt logning med ét tryk for bleer, amning, flaske og pumpning."
+          }
+        }
+      }
+    },
+    "Configuration": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Konfiguration"
+          }
+        }
+      }
+    },
+    "Coral": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Koral"
+          }
+        }
+      }
+    },
+    "Could not find the iCloud share for this baby.": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kunne ikke finde iCloud-delingen for denne baby."
+          }
+        }
+      }
+    },
+    "Couldn't accept baby share: %@": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kunne ikke acceptere deling af baby: %@"
+          }
+        }
+      }
+    },
+    "Count": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Antal"
+          }
+        }
+      }
+    },
+    "Currently sleeping": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sover lige nu"
+          }
+        }
+      }
+    },
+    "Daily Avg": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dagligt gns."
+          }
+        }
+      }
+    },
+    "Daily Bottle": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Daglig flaske"
+          }
+        }
+      }
+    },
+    "Daily Diapers": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Daglige bleer"
+          }
+        }
+      }
+    },
+    "Daily Pumping": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Daglig pumpning"
+          }
+        }
+      }
+    },
+    "Daily Sleep": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Daglig søvn"
+          }
+        }
+      }
+    },
+    "Day": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dag"
+          }
+        }
+      }
+    },
+    "Delete": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Slet"
+          }
+        }
+      }
+    },
+    "Delete Bottle Log": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Slet flaskelog"
+          }
+        }
+      }
+    },
+    "Delete Diaper Log": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Slet blelog"
+          }
+        }
+      }
+    },
+    "Delete Nursing Log": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Slet ammelog"
+          }
+        }
+      }
+    },
+    "Delete Pump Session": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Slet pumpesession"
+          }
+        }
+      }
+    },
+    "Delete Sleep Session": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Slet søvnsession"
+          }
+        }
+      }
+    },
+    "Diaper": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ble"
+          }
+        }
+      }
+    },
+    "Diaper Type": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bletype"
+          }
+        }
+      }
+    },
+    "Diapers": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bleer"
+          }
+        }
+      }
+    },
+    "Dirty": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beskidt"
+          }
+        }
+      }
+    },
+    "Dirty Diaper": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beskidt ble"
+          }
+        }
+      }
+    },
+    "ELAPSED": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FORLØBET"
+          }
+        }
+      }
+    },
+    "Edit Bottle": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rediger flaske"
+          }
+        }
+      }
+    },
+    "Edit Diaper": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rediger ble"
+          }
+        }
+      }
+    },
+    "Edit Nursing": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rediger amning"
+          }
+        }
+      }
+    },
+    "Edit Pump": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rediger pumpning"
+          }
+        }
+      }
+    },
+    "Edit Sleep": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rediger søvn"
+          }
+        }
+      }
+    },
+    "Enable Diaper, Nursing, Bottle, or Pumping in Baby Profile for 1-tap quick logging here.": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Slå Ble, Amning, Flaske eller Pumpning til i Babyprofil for hurtig logning med ét tryk her."
+          }
+        }
+      }
+    },
+    "Enable notifications for Slumber in iOS Settings to get a quiet alert when a sleep window opens.": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Slå notifikationer til for Slumber i iOS Indstillinger for at få en stille påmindelse, når et søvnvindue åbner."
+          }
+        }
+      }
+    },
+    "Enable sleep window alert": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Slå påmindelse om søvnvindue til"
+          }
+        }
+      }
+    },
+    "End": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Slut"
+          }
+        }
+      }
+    },
+    "End Session Now": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Afslut session nu"
+          }
+        }
+      }
+    },
+    "End Time": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sluttid"
+          }
+        }
+      }
+    },
+    "Ended %@": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sluttede %@"
+          }
+        }
+      }
+    },
+    "Est. %@": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Est. %@"
+          }
+        }
+      }
+    },
+    "Estimated Bedtime": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Forventet sengetid"
+          }
+        }
+      }
+    },
+    "Expected Wake": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Forventet opvågning"
+          }
+        }
+      }
+    },
+    "Favorite Emoji": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Favoritemoji"
+          }
+        }
+      }
+    },
+    "Favorite Emoji:": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Favoritemoji:"
+          }
+        }
+      }
+    },
+    "Feed Time": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Madningstidspunkt"
+          }
+        }
+      }
+    },
+    "Feeding": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Madning"
+          }
+        }
+      }
+    },
+    "Feeds": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Madninger"
+          }
+        }
+      }
+    },
+    "Good time to watch for sleepy cues: %@–%@ (target ~%@).": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Godt tidspunkt at holde øje med træthedstegn: %1$@–%2$@ (mål ~%3$@)."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Good time to watch for sleepy cues: %1$@–%2$@ (target ~%3$@)."
+          }
+        }
+      }
+    },
+    "Hide feed dots": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skjul madningsprikker"
+          }
+        }
+      }
+    },
+    "Hours": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Timer"
+          }
+        }
+      }
+    },
+    "Invalid range": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ugyldigt tidsrum"
+          }
+        }
+      }
+    },
+    "Invite a partner or caregiver over iCloud so sleep logs sync automatically.": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inviter en partner eller omsorgsperson via iCloud, så søvnlogs synkroniseres automatisk."
+          }
+        }
+      }
+    },
+    "Just now": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lige nu"
+          }
+        }
+      }
+    },
+    "Kind": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Type"
+          }
+        }
+      }
+    },
+    "L": {
+      "comment": "Short label for left nursing side",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "V"
+          }
+        }
+      }
+    },
+    "L %@ · R %@ %@": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "V %1$@ · H %2$@ %3$@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "L %1$@ · R %2$@ %3$@"
+          }
+        }
+      }
+    },
+    "L+R": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "V+H"
+          }
+        }
+      }
+    },
+    "LIVE": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LIVE"
+          }
+        }
+      }
+    },
+    "Last sleep %@": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sidste søvn %@"
+          }
+        }
+      }
+    },
+    "Last sleep %@ · Wake window ~%@": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sidste søvn %1$@ · Vågentid ~%2$@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Last sleep %1$@ · Wake window ~%2$@"
+          }
+        }
+      }
+    },
+    "Last woke at %@": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vågnede sidst kl. %@"
+          }
+        }
+      }
+    },
+    "Lavender": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lavendel"
+          }
+        }
+      }
+    },
+    "Learned": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tillært"
+          }
+        }
+      }
+    },
+    "Leave %@?": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Forlad %@?"
+          }
+        }
+      }
+    },
+    "Leave Shared Baby": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Forlad delt baby"
+          }
+        }
+      }
+    },
+    "Left": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Venstre"
+          }
+        }
+      }
+    },
+    "Log %@": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Log %@"
+          }
+        }
+      }
+    },
+    "Log Bottle": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Log flaske"
+          }
+        }
+      }
+    },
+    "Log Diaper": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Log ble"
+          }
+        }
+      }
+    },
+    "Log Nursing": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Log amning"
+          }
+        }
+      }
+    },
+    "Log a few bottle feeds to see daily volume averages and trends.": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Log et par flasker for at se daglige gennemsnit og tendenser."
+          }
+        }
+      }
+    },
+    "Log a sleep to resume": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Log en søvn for at genoptage"
+          }
+        }
+      }
+    },
+    "Log a sleep to resume predictions": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Log en søvn for at genoptage forudsigelser"
+          }
+        }
+      }
+    },
+    "Log diaper changes to track daily totals and wet-diaper averages.": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Log bleskift for at følge daglige antal og gennemsnit for våde bleer."
+          }
+        }
+      }
+    },
+    "Logged": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Logget"
+          }
+        }
+      }
+    },
+    "Logs a bottle feed using your last amount or a specified volume.": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Logger en flaske med din seneste mængde eller en valgt mængde."
+          }
+        }
+      }
+    },
+    "Logs a nursing session on the left, right, or both sides.": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Logger en amning på venstre, højre eller begge sider."
+          }
+        }
+      }
+    },
+    "Logs a wet, dirty, or both diaper change.": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Logger en våd, beskidt eller begge slags ble."
+          }
+        }
+      }
+    },
+    "Longest": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Længste"
+          }
+        }
+      }
+    },
+    "Manage Babies": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Administrer babyer"
+          }
+        }
+      }
+    },
+    "Manage Sharing": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Administrer deling"
+          }
+        }
+      }
+    },
+    "Name": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Navn"
+          }
+        }
+      }
+    },
+    "Name and birth date are optional. Adding a birth date unlocks age-aware sleep predictions right away.": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Navn og fødselsdato er valgfrie. En fødselsdato giver aldersbaserede søvnforudsigelser med det samme."
+          }
+        }
+      }
+    },
+    "Nap window opening": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lurvindue åbner"
+          }
+        }
+      }
+    },
+    "New Baby": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ny baby"
+          }
+        }
+      }
+    },
+    "Next Nap": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Næste lur"
+          }
+        }
+      }
+    },
+    "Night": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nat"
+          }
+        }
+      }
+    },
+    "No %@ logs yet": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ingen %@-logs endnu"
+          }
+        }
+      }
+    },
+    "No Quick Trackers Enabled": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ingen hurtigsporere slået til"
+          }
+        }
+      }
+    },
+    "No bottle data in this range": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ingen flaskedata i denne periode"
+          }
+        }
+      }
+    },
+    "No diaper data in this range": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ingen bledata i denne periode"
+          }
+        }
+      }
+    },
+    "No pumping data in this range": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ingen pumpedata i denne periode"
+          }
+        }
+      }
+    },
+    "No sleep data in this range": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ingen søvndata i denne periode"
+          }
+        }
+      }
+    },
+    "No sleep sessions yet": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ingen søvnsessioner endnu"
+          }
+        }
+      }
+    },
+    "Notifications Disabled": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notifikationer er slået fra"
+          }
+        }
+      }
+    },
+    "Notifications are disabled in iOS Settings.": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notifikationer er slået fra i iOS Indstillinger."
+          }
+        }
+      }
+    },
+    "Nurse": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amning"
+          }
+        }
+      }
+    },
+    "Nursing": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amning"
+          }
+        }
+      }
+    },
+    "Nursing Side": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ammeside"
+          }
+        }
+      }
+    },
+    "Nursing · Both": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amning · Begge"
+          }
+        }
+      }
+    },
+    "Nursing · Left": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amning · Venstre"
+          }
+        }
+      }
+    },
+    "Nursing · Right": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amning · Højre"
+          }
+        }
+      }
+    },
+    "OK": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OK"
+          }
+        }
+      }
+    },
+    "Off by default for a silent banner": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Slået fra som standard for et lydløst banner"
+          }
+        }
+      }
+    },
+    "Ongoing Duration": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Igangværende varighed"
+          }
+        }
+      }
+    },
+    "Open Settings": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Åbn Indstillinger"
+          }
+        }
+      }
+    },
+    "Optional (e.g. Maya)": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Valgfrit (f.eks. Alma)"
+          }
+        }
+      }
+    },
+    "Optional 1-tap controls shown under this baby's sleep card.": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Valgfrie knapper med ét tryk under denne babys søvnkort."
+          }
+        }
+      }
+    },
+    "Output": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Udpumpning"
+          }
+        }
+      }
+    },
+    "PAUSED": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PAUSE"
+          }
+        }
+      }
+    },
+    "Pause": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pause"
+          }
+        }
+      }
+    },
+    "Pause Sleep": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sæt søvn på pause"
+          }
+        }
+      }
+    },
+    "Pause or Resume Sleep": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sæt søvn på pause eller genoptag"
+          }
+        }
+      }
+    },
+    "Pause or resume the currently active sleep session.": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sætter den aktive søvnsession på pause eller genoptager den."
+          }
+        }
+      }
+    },
+    "Paused": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pause"
+          }
+        }
+      }
+    },
+    "Paused Duration": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Varighed på pause"
+          }
+        }
+      }
+    },
+    "Paused at %@": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sat på pause kl. %@"
+          }
+        }
+      }
+    },
+    "Pauses or resumes the currently active sleep session.": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sætter den aktive søvnsession på pause eller genoptager den."
+          }
+        }
+      }
+    },
+    "Per Bottle": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pr. flaske"
+          }
+        }
+      }
+    },
+    "Per Session": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pr. session"
+          }
+        }
+      }
+    },
+    "Play Sound": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Afspil lyd"
+          }
+        }
+      }
+    },
+    "Predict Next Sleep": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Forudsig næste søvn"
+          }
+        }
+      }
+    },
+    "Preparing iCloud Share...": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Forbereder iCloud-deling..."
+          }
+        }
+      }
+    },
+    "Projected": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Forventet"
+          }
+        }
+      }
+    },
+    "Pump": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pumpe"
+          }
+        }
+      }
+    },
+    "Pump Output · %@": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Udpumpning · %@"
+          }
+        }
+      }
+    },
+    "Pumped": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pumpet"
+          }
+        }
+      }
+    },
+    "Pumped %@": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pumpet %@"
+          }
+        }
+      }
+    },
+    "Pumping": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pumper"
+          }
+        }
+      }
+    },
+    "Pumping Session": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pumpesession"
+          }
+        }
+      }
+    },
+    "Quick Log": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hurtig log"
+          }
+        }
+      }
+    },
+    "Quick Trackers": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hurtigsporere"
+          }
+        }
+      }
+    },
+    "Quiet heads-up on this device when a nap or bedtime window opens": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stille påmindelse på denne enhed, når et lur- eller sengetidsvindue åbner"
+          }
+        }
+      }
+    },
+    "R": {
+      "comment": "Short label for right nursing side",
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "H"
+          }
+        }
+      }
+    },
+    "Ready to track": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Klar til sporing"
+          }
+        }
+      }
+    },
+    "Recent History": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seneste historik"
+          }
+        }
+      }
+    },
+    "Record pump volumes to see daily output totals and averages.": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registrer pumpemængder for at se daglige totaler og gennemsnit."
+          }
+        }
+      }
+    },
+    "Remove %@?": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fjern %@?"
+          }
+        }
+      }
+    },
+    "Remove Baby": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fjern baby"
+          }
+        }
+      }
+    },
+    "Remove Baby & Sleep History": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fjern baby og søvnhistorik"
+          }
+        }
+      }
+    },
+    "Resume": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Genoptag"
+          }
+        }
+      }
+    },
+    "Resume Sleep": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Genoptag søvn"
+          }
+        }
+      }
+    },
+    "Right": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Højre"
+          }
+        }
+      }
+    },
+    "Rose": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rosa"
+          }
+        }
+      }
+    },
+    "Sage": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salvie"
+          }
+        }
+      }
+    },
+    "Save": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gem"
+          }
+        }
+      }
+    },
+    "Save %@": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gem %@"
+          }
+        }
+      }
+    },
+    "Select Baby": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vælg baby"
+          }
+        }
+      }
+    },
+    "Sessions": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sessioner"
+          }
+        }
+      }
+    },
+    "Set Age": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Angiv alder"
+          }
+        }
+      }
+    },
+    "Set Sleep Tracking": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Indstil søvnsporing"
+          }
+        }
+      }
+    },
+    "Settings": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Indstillinger"
+          }
+        }
+      }
+    },
+    "Share Baby": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Del baby"
+          }
+        }
+      }
+    },
+    "Share with Caregivers": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Del med omsorgspersoner"
+          }
+        }
+      }
+    },
+    "Shared baby added to Slumber.": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delt baby tilføjet til Slumber."
+          }
+        }
+      }
+    },
+    "Shared via iCloud": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delt via iCloud"
+          }
+        }
+      }
+    },
+    "Shared with You": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delt med dig"
+          }
+        }
+      }
+    },
+    "Show feed dots": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vis madningsprikker"
+          }
+        }
+      }
+    },
+    "Shows bedtimes, wake-ups, and wake windows across days": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Viser sengetider, opvågninger og vågentider på tværs af dage"
+          }
+        }
+      }
+    },
+    "Side": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Side"
+          }
+        }
+      }
+    },
+    "Sign in to iCloud in Settings to share babies and sync sleep logs.": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Log ind på iCloud i Indstillinger for at dele babyer og synkronisere søvnlogs."
+          }
+        }
+      }
+    },
+    "Skip": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spring over"
+          }
+        }
+      }
+    },
+    "Sleep": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Søvn"
+          }
+        }
+      }
+    },
+    "Sleep Predictions": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Søvnforudsigelser"
+          }
+        }
+      }
+    },
+    "Sleep Tracker": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Søvnsporing"
+          }
+        }
+      }
+    },
+    "Sleep Trends": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Søvntendenser"
+          }
+        }
+      }
+    },
+    "Sleep Window Alert": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Påmindelse om søvnvindue"
+          }
+        }
+      }
+    },
+    "Sleep blocks with feed dots to spot longer stretches": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Søvnblokke med madningsprikker for at se længere stræk"
+          }
+        }
+      }
+    },
+    "Sleep logs stay in sync with everyone on this share.": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Søvnlogs synkroniseres med alle i denne deling."
+          }
+        }
+      }
+    },
+    "Sleep paused": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Søvn sat på pause"
+          }
+        }
+      }
+    },
+    "Sleep window alert on": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Påmindelse om søvnvindue er slået til"
+          }
+        }
+      }
+    },
+    "Sleeping": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sover"
+          }
+        }
+      }
+    },
+    "Slumber": {
+      "shouldTranslate": false
+    },
+    "Start": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start"
+          }
+        }
+      }
+    },
+    "Start Pump": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start pumpning"
+          }
+        }
+      }
+    },
+    "Start Sleep": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start søvn"
+          }
+        }
+      }
+    },
+    "Start Time": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Starttid"
+          }
+        }
+      }
+    },
+    "Start or stop tracking a sleep session.": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start eller stop sporing af en søvnsession."
+          }
+        }
+      }
+    },
+    "Started %@": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Startet kl. %@"
+          }
+        }
+      }
+    },
+    "Starts or stops a pumping session.": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Starter eller stopper en pumpesession."
+          }
+        }
+      }
+    },
+    "Starts or stops tracking a sleep session.": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Starter eller stopper sporing af en søvnsession."
+          }
+        }
+      }
+    },
+    "Stop": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop"
+          }
+        }
+      }
+    },
+    "Stop Pump": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop pumpning"
+          }
+        }
+      }
+    },
+    "Stop Pumping": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop pumpning"
+          }
+        }
+      }
+    },
+    "Stops the active pumping session and opens Slumber to log output volumes.": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stopper den aktive pumpesession og åbner Slumber for at logge mængden."
+          }
+        }
+      }
+    },
+    "Sweet spot": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ideelt tidspunkt"
+          }
+        }
+      }
+    },
+    "TODAY": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I DAG"
+          }
+        }
+      }
+    },
+    "TODAY'S SLEEP": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DAGENS SØVN"
+          }
+        }
+      }
+    },
+    "Tap Start Sleep above to log your first session.": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tryk på Start søvn ovenfor for at logge din første session."
+          }
+        }
+      }
+    },
+    "Tap below when %@ falls asleep": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tryk nedenfor, når %@ falder i søvn"
+          }
+        }
+      }
+    },
+    "Tap below when baby falls asleep": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tryk nedenfor, når baby falder i søvn"
+          }
+        }
+      }
+    },
+    "Tap to begin tracking": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tryk for at starte sporing"
+          }
+        }
+      }
+    },
+    "This baby is already shared with you.": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Denne baby er allerede delt med dig."
+          }
+        }
+      }
+    },
+    "This entry will be permanently removed.": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Denne registrering fjernes permanent."
+          }
+        }
+      }
+    },
+    "This is an example widget.": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dette er en eksempel-widget."
+          }
+        }
+      }
+    },
+    "This permanently removes this baby profile and all of their logged sleep sessions.": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dette fjerner babyprofilen og alle loggede søvnsessioner permanent."
+          }
+        }
+      }
+    },
+    "This removes this shared baby from your device without deleting the owner's sleep history.": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dette fjerner den delte baby fra din enhed uden at slette ejerens søvnhistorik."
+          }
+        }
+      }
+    },
+    "Time": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tidspunkt"
+          }
+        }
+      }
+    },
+    "Time Range": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tidsperiode"
+          }
+        }
+      }
+    },
+    "Time of Day": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tidspunkt på dagen"
+          }
+        }
+      }
+    },
+    "Time:": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tid:"
+          }
+        }
+      }
+    },
+    "Timer & draggable L/R bottle output": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Timer og trækbar V/H-flaskemængde"
+          }
+        }
+      }
+    },
+    "Today": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I dag"
+          }
+        }
+      }
+    },
+    "Today's Summary": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dagens oversigt"
+          }
+        }
+      }
+    },
+    "Toggle Pumping": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skift pumpning"
+          }
+        }
+      }
+    },
+    "Toggle Sleep": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skift søvn"
+          }
+        }
+      }
+    },
+    "Toggles a silent notification when the sleep window opens.": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Slår en lydløs notifikation til eller fra, når søvnvinduet åbner."
+          }
+        }
+      }
+    },
+    "Total %@": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I alt %@"
+          }
+        }
+      }
+    },
+    "Total Duration": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Samlet varighed"
+          }
+        }
+      }
+    },
+    "Total Sleep": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Samlet søvn"
+          }
+        }
+      }
+    },
+    "Track a few sleep sessions to see daily totals and your 24-hour rhythm.": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Log et par søvnsessioner for at se daglige totaler og din døgnrytme."
+          }
+        }
+      }
+    },
+    "Track baby sleep sessions and quick trackers directly from your Home Screen or Lock Screen.": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spor babys søvn og hurtigsporere direkte fra hjemmeskærmen eller låseskærmen."
+          }
+        }
+      }
+    },
+    "Trends": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tendenser"
+          }
+        }
+      }
+    },
+    "Turn on Diaper, Nursing, Bottle, or Pumping in Baby Profile.": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Slå Ble, Amning, Flaske eller Pumpning til i Babyprofil."
+          }
+        }
+      }
+    },
+    "Twilight": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skumring"
+          }
+        }
+      }
+    },
+    "Type": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Type"
+          }
+        }
+      }
+    },
+    "Typical baseline for this age: %@ wake windows and ~%@ naps. Predictions blend with logged sleeps.": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Typisk udgangspunkt for denne alder: %1$@ vågentid og ~%2$@ lur. Forudsigelser kombineres med logget søvn."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Typical baseline for this age: %1$@ wake windows and ~%2$@ naps. Predictions blend with logged sleeps."
+          }
+        }
+      }
+    },
+    "Unable to Save": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kunne ikke gemme"
+          }
+        }
+      }
+    },
+    "Unable to Update Sleep": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kunne ikke opdatere søvn"
+          }
+        }
+      }
+    },
+    "Unable to locate the iCloud zone for this baby.": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kunne ikke finde iCloud-zonen for denne baby."
+          }
+        }
+      }
+    },
+    "Use the quick controls above to log one in a tap.": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Brug hurtigknapperne ovenfor for at logge med ét tryk."
+          }
+        }
+      }
+    },
+    "Used for age-aware nap & bedtime predictions": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bruges til aldersbaserede lur- og sengetidsforudsigelser"
+          }
+        }
+      }
+    },
+    "Volume": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mængde"
+          }
+        }
+      }
+    },
+    "Volume (ml)": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mængde (ml)"
+          }
+        }
+      }
+    },
+    "Volume Units": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enhed for mængde"
+          }
+        }
+      }
+    },
+    "Wake": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vågn"
+          }
+        }
+      }
+    },
+    "Wake Up": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vågn op"
+          }
+        }
+      }
+    },
+    "Wet": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Våd"
+          }
+        }
+      }
+    },
+    "Wet & Dirty": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Våd & beskidt"
+          }
+        }
+      }
+    },
+    "Wet / Day": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Våde / dag"
+          }
+        }
+      }
+    },
+    "Wet Diaper": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Våd ble"
+          }
+        }
+      }
+    },
+    "Woke at %@": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vågnede kl. %@"
+          }
+        }
+      }
+    },
+    "Yesterday": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I går"
+          }
+        }
+      }
+    },
+    "drag up/down": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "træk op/ned"
+          }
+        }
+      }
+    },
+    "iCloud Sharing": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud-deling"
+          }
+        }
+      }
+    },
+    "in %@": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "om %@"
+          }
+        }
+      }
+    },
+    "·": {
+      "shouldTranslate": false
+    },
+    "· %lld sessions": {
+      "localizations": {
+        "da": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "· %lld session"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "· %lld sessioner"
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "· %lld session"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "· %lld sessions"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

@@ -162,7 +162,7 @@ enum BabyProfileStore {
     ) -> String {
         let start = calendar.startOfDay(for: birthDate)
         let end = calendar.startOfDay(for: referenceDate)
-        guard end >= start else { return "0 days" }
+        guard end >= start else { return String(localized: "\(0) days") }
 
         let components = calendar.dateComponents([.year, .month], from: start, to: end)
         let years = components.year ?? 0
@@ -170,21 +170,21 @@ enum BabyProfileStore {
 
         if years >= 1 {
             if months > 0 {
-                return "\(years) yr \(months) mo"
+                return String(localized: "\(years) yr \(months) mo")
             }
-            return years == 1 ? "1 year" : "\(years) years"
+            return String(localized: "\(years) years")
         }
 
         if months >= 2 {
-            return "\(months) months"
+            return String(localized: "\(months) months")
         }
 
         let totalDays = calendar.dateComponents([.day], from: start, to: end).day ?? 0
         if totalDays >= 14 {
             let weeks = totalDays / 7
-            return weeks == 1 ? "1 week" : "\(weeks) weeks"
+            return String(localized: "\(weeks) weeks")
         }
 
-        return totalDays == 1 ? "1 day" : "\(totalDays) days"
+        return String(localized: "\(totalDays) days")
     }
 }

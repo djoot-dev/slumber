@@ -15,12 +15,12 @@ enum BabyColor: String, CaseIterable, Codable, Sendable, Identifiable {
 
     var displayName: String {
         switch self {
-        case .amber: "Amber"
-        case .sky: "Twilight"
-        case .sage: "Sage"
-        case .coral: "Coral"
-        case .rose: "Rose"
-        case .lavender: "Lavender"
+        case .amber: String(localized: "Amber")
+        case .sky: String(localized: "Twilight")
+        case .sage: String(localized: "Sage")
+        case .coral: String(localized: "Coral")
+        case .rose: String(localized: "Rose")
+        case .lavender: String(localized: "Lavender")
         }
     }
 
@@ -120,9 +120,9 @@ final class Baby {
             return trimmedName
         }
         if let fallbackIndex {
-            return "Baby \(fallbackIndex + 1)"
+            return String(localized: "Baby \(fallbackIndex + 1)")
         }
-        return "Baby"
+        return String(localized: "Baby")
     }
 
     init(

@@ -11,9 +11,9 @@ enum SleepPeriodRange: Int, CaseIterable, Identifiable {
 
     var label: String {
         switch self {
-        case .sevenDays: "7D"
-        case .fourteenDays: "14D"
-        case .thirtyDays: "30D"
+        case .sevenDays: String(localized: "7D")
+        case .fourteenDays: String(localized: "14D")
+        case .thirtyDays: String(localized: "30D")
         }
     }
 }

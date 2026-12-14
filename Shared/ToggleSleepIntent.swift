@@ -111,7 +111,7 @@ struct ToggleSleepIntent: AppIntent, LiveActivityIntent {
         if let babyID {
             self.baby = BabyEntity(
                 id: babyID,
-                name: babyName.isEmpty ? "Baby" : babyName,
+                name: babyName.isEmpty ? String(localized: "Baby") : babyName,
                 colorToken: colorToken
             )
         }
@@ -165,7 +165,7 @@ struct TogglePauseSleepIntent: AppIntent, LiveActivityIntent {
         if let babyID {
             self.baby = BabyEntity(
                 id: babyID,
-                name: babyName.isEmpty ? "Baby" : babyName,
+                name: babyName.isEmpty ? String(localized: "Baby") : babyName,
                 colorToken: colorToken
             )
         }
@@ -280,7 +280,7 @@ struct LogDiaperIntent: AppIntent {
         if let babyID {
             self.baby = BabyEntity(
                 id: babyID,
-                name: babyName.isEmpty ? "Baby" : babyName,
+                name: babyName.isEmpty ? String(localized: "Baby") : babyName,
                 colorToken: colorToken
             )
         }
@@ -322,7 +322,7 @@ struct LogNursingIntent: AppIntent {
         if let babyID {
             self.baby = BabyEntity(
                 id: babyID,
-                name: babyName.isEmpty ? "Baby" : babyName,
+                name: babyName.isEmpty ? String(localized: "Baby") : babyName,
                 colorToken: colorToken
             )
         }
@@ -362,7 +362,7 @@ struct LogBottleIntent: AppIntent {
         if let babyID {
             self.baby = BabyEntity(
                 id: babyID,
-                name: babyName.isEmpty ? "Baby" : babyName,
+                name: babyName.isEmpty ? String(localized: "Baby") : babyName,
                 colorToken: colorToken
             )
         }
@@ -402,7 +402,7 @@ struct TogglePumpIntent: AppIntent, LiveActivityIntent {
         if let babyID {
             self.baby = BabyEntity(
                 id: babyID,
-                name: babyName.isEmpty ? "Baby" : babyName,
+                name: babyName.isEmpty ? String(localized: "Baby") : babyName,
                 colorToken: colorToken
             )
         }
@@ -441,7 +441,7 @@ struct StopPumpAndOpenAppIntent: AppIntent, LiveActivityIntent {
         if let babyID {
             self.baby = BabyEntity(
                 id: babyID,
-                name: babyName.isEmpty ? "Baby" : babyName,
+                name: babyName.isEmpty ? String(localized: "Baby") : babyName,
                 colorToken: colorToken
             )
         }

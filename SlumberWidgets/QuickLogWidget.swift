@@ -59,7 +59,7 @@ struct QuickLogProvider: AppIntentTimelineProvider {
     private func fetchEntry(for configuration: SelectBabyWidgetIntent, at date: Date) async -> QuickLogEntry {
         let result = await WidgetSnapshotLoader.load(for: configuration, at: date)
         let snapshot = result.babies.first ?? BabySleepSnapshot.placeholder(
-            name: "Baby",
+            name: String(localized: "Baby"),
             hasCustomName: false,
             withQuickTrackers: false,
             now: date
@@ -267,7 +267,7 @@ struct QuickLogWidgetEntryView: View {
                                         .fill(SlumberWidgetTheme.nursing)
                                         .frame(width: 4, height: 4)
                                 }
-                                Text(side == .both ? "L+R" : side.shortLabel)
+                                Text(side == .both ? String(localized: "L+R") : side.shortLabel)
                                     .font(.system(size: 11, weight: .semibold))
                                     .foregroundStyle(isLast ? SlumberWidgetTheme.nursing : SlumberWidgetTheme.softCream)
                                     .lineLimit(1)

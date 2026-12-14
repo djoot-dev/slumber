@@ -16,7 +16,7 @@ struct SleepControlProvider: AppIntentControlValueProvider {
         SleepControlState(
             isSleeping: false,
             baby: configuration.baby,
-            label: configuration.baby?.name ?? "Sleep"
+            label: configuration.baby?.name ?? String(localized: "Sleep")
         )
     }
 
@@ -31,7 +31,7 @@ struct SleepControlProvider: AppIntentControlValueProvider {
             name: targetBaby.displayName(),
             colorToken: targetBaby.colorToken
         )
-        let label = targetBaby.hasName ? targetBaby.trimmedName : "Sleep"
+        let label = targetBaby.hasName ? targetBaby.trimmedName : String(localized: "Sleep")
         return SleepControlState(
             isSleeping: activeSleep != nil,
             baby: entity,

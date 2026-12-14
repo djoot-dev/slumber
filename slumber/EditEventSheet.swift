@@ -57,21 +57,21 @@ struct EditEventSheet: View {
 
     private var sheetTitle: String {
         switch event.type {
-        case .sleep: "Edit Sleep"
-        case .diaper: "Edit Diaper"
-        case .nursing: "Edit Nursing"
-        case .bottle: "Edit Bottle"
-        case .pump: "Edit Pump"
+        case .sleep: String(localized: "Edit Sleep")
+        case .diaper: String(localized: "Edit Diaper")
+        case .nursing: String(localized: "Edit Nursing")
+        case .bottle: String(localized: "Edit Bottle")
+        case .pump: String(localized: "Edit Pump")
         }
     }
 
     private var deleteTitle: String {
         switch event.type {
-        case .sleep: "Delete Sleep Session"
-        case .diaper: "Delete Diaper Log"
-        case .nursing: "Delete Nursing Log"
-        case .bottle: "Delete Bottle Log"
-        case .pump: "Delete Pump Session"
+        case .sleep: String(localized: "Delete Sleep Session")
+        case .diaper: String(localized: "Delete Diaper Log")
+        case .nursing: String(localized: "Delete Nursing Log")
+        case .bottle: String(localized: "Delete Bottle Log")
+        case .pump: String(localized: "Delete Pump Session")
         }
     }
 
@@ -85,7 +85,7 @@ struct EditEventSheet: View {
         let effectiveEnd = endTime ?? event.pausedAt ?? Date()
         let rawInterval = effectiveEnd.timeIntervalSince(startTime)
         if rawInterval < 0 {
-            return "Invalid range"
+            return String(localized: "Invalid range")
         }
         let netInterval = max(0, rawInterval - event.totalPausedDuration)
         return SleepFormatting.formatDuration(netInterval)

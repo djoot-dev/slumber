@@ -13,11 +13,11 @@ enum CloudSharingError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .iCloudUnavailable:
-            "Sign in to iCloud in Settings to share babies and sync sleep logs."
+            String(localized: "Sign in to iCloud in Settings to share babies and sync sleep logs.")
         case .shareNotFound:
-            "Could not find the iCloud share for this baby."
+            String(localized: "Could not find the iCloud share for this baby.")
         case .missingBabyZone:
-            "Unable to locate the iCloud zone for this baby."
+            String(localized: "Unable to locate the iCloud zone for this baby.")
         }
     }
 }
@@ -222,12 +222,12 @@ final class CloudKitSyncManager {
         do {
             _ = try await container.accept(metadata)
             try await sharedEngine?.fetchChanges()
-            shareStatusBannerMessage = "Shared baby added to Slumber."
+            shareStatusBannerMessage = String(localized: "Shared baby added to Slumber.")
         } catch let error as CKError where error.code == .alreadyShared {
             try? await sharedEngine?.fetchChanges()
-            shareStatusBannerMessage = "This baby is already shared with you."
+            shareStatusBannerMessage = String(localized: "This baby is already shared with you.")
         } catch {
-            shareErrorMessage = "Couldn't accept baby share: \(error.localizedDescription)"
+            shareErrorMessage = String(localized: "Couldn't accept baby share: \(error.localizedDescription)")
         }
     }
 

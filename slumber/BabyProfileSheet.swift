@@ -111,8 +111,8 @@ struct BabyProfileSheet: View {
             }
             .confirmationDialog(
                 selectedBaby?.isOwnedByCurrentUser == false
-                    ? "Leave \(selectedBaby?.displayName() ?? "Baby")?"
-                    : "Remove \(selectedBaby?.displayName() ?? "Baby")?",
+                    ? "Leave \(selectedBaby?.displayName() ?? String(localized: "Baby"))?"
+                    : "Remove \(selectedBaby?.displayName() ?? String(localized: "Baby"))?",
                 isPresented: $showDeleteConfirmation,
                 titleVisibility: .visible
             ) {
@@ -258,7 +258,7 @@ struct BabyProfileSheet: View {
 
                 VStack(alignment: .leading, spacing: 2) {
                     let trimmed = nameInput.trimmingCharacters(in: .whitespacesAndNewlines)
-                    Text(trimmed.isEmpty ? (isAddingNew ? "New Baby" : "Baby") : trimmed)
+                    Text(trimmed.isEmpty ? (isAddingNew ? String(localized: "New Baby") : String(localized: "Baby")) : trimmed)
                         .font(.system(size: 22, weight: .bold, design: .rounded))
                         .foregroundStyle(SlumberTheme.textPrimary)
 

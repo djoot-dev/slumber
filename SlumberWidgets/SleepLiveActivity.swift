@@ -111,9 +111,11 @@ struct SleepLiveActivity: Widget {
     static func statusTitle(babyName: String, isPaused: Bool) -> String {
         let trimmed = babyName.trimmingCharacters(in: .whitespacesAndNewlines)
         if trimmed.isEmpty {
-            return isPaused ? "Sleep paused" : "Baby is sleeping"
+            return isPaused ? String(localized: "Sleep paused") : String(localized: "Baby is sleeping")
         }
-        return isPaused ? "\(trimmed) · Paused" : "\(trimmed) is sleeping"
+        return isPaused
+            ? String(localized: "\(trimmed) · Paused")
+            : String(localized: "\(trimmed) is sleeping")
     }
 }
 

@@ -11,9 +11,9 @@ enum SleepPredictionSource: String, Sendable {
 
     var badgeLabel: String {
         switch self {
-        case .ageBaseline: "Age-based"
-        case .blended: "Blended"
-        case .personalHistory: "Learned"
+        case .ageBaseline: String(localized: "Age-based")
+        case .blended: String(localized: "Blended")
+        case .personalHistory: String(localized: "Learned")
         }
     }
 }

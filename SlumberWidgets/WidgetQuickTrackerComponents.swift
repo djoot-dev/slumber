@@ -512,16 +512,16 @@ enum WidgetTimeFormatting {
     static func relativeAgo(from date: Date, to referenceDate: Date) -> String {
         let minutes = max(0, Int(referenceDate.timeIntervalSince(date) / 60))
         if minutes < 1 {
-            return "Just now"
+            return String(localized: "Just now")
         }
         let hours = minutes / 60
         let mins = minutes % 60
         if hours > 0 && mins > 0 {
-            return "\(hours)h \(mins)m ago"
+            return String(localized: "\(hours)h \(mins)m ago")
         } else if hours > 0 {
-            return "\(hours)h ago"
+            return String(localized: "\(hours)h ago")
         } else {
-            return "\(mins)m ago"
+            return String(localized: "\(mins)m ago")
         }
     }
 
@@ -530,11 +530,11 @@ enum WidgetTimeFormatting {
         let hours = totalMinutes / 60
         let minutes = totalMinutes % 60
         if hours > 0 && minutes > 0 {
-            return "\(hours)h \(minutes)m"
+            return String(localized: "\(hours)h \(minutes)m")
         } else if hours > 0 {
-            return "\(hours)h"
+            return String(localized: "\(hours)h")
         } else {
-            return "\(minutes)m"
+            return String(localized: "\(minutes)m")
         }
     }
 }
@@ -828,7 +828,7 @@ struct WidgetPumpControl: View {
                 .font(.system(size: compact ? 10 : 11, weight: .semibold))
                 .foregroundStyle(SlumberWidgetTheme.pump)
 
-            Text(snapshot.isPumping ? "Stop Pump" : (compact ? "Pump" : "Start Pump"))
+            Text(snapshot.isPumping ? String(localized: "Stop Pump") : (compact ? String(localized: "Pump") : String(localized: "Start Pump")))
                 .font(.system(size: compact ? 11 : 12, weight: .semibold))
                 .foregroundStyle(snapshot.isPumping ? SlumberWidgetTheme.pump : SlumberWidgetTheme.softCream)
                 .lineLimit(1)

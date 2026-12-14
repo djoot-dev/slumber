@@ -23,25 +23,25 @@ enum NursingSide: String, CaseIterable, Codable, Identifiable, Sendable {
 
     var shortLabel: String {
         switch self {
-        case .left: "L"
-        case .right: "R"
-        case .both: "Both"
+        case .left: String(localized: "L", comment: "Short label for left nursing side")
+        case .right: String(localized: "R", comment: "Short label for right nursing side")
+        case .both: String(localized: "Both", comment: "Label for both nursing sides")
         }
     }
 
     var displayLabel: String {
         switch self {
-        case .left: "Left"
-        case .right: "Right"
-        case .both: "Both"
+        case .left: String(localized: "Left")
+        case .right: String(localized: "Right")
+        case .both: String(localized: "Both")
         }
     }
 
     var historyTitle: String {
         switch self {
-        case .left: "Nursing · Left"
-        case .right: "Nursing · Right"
-        case .both: "Nursing · Both"
+        case .left: String(localized: "Nursing · Left")
+        case .right: String(localized: "Nursing · Right")
+        case .both: String(localized: "Nursing · Both")
         }
     }
 }
@@ -56,17 +56,17 @@ enum DiaperKind: String, CaseIterable, Codable, Identifiable, Sendable {
 
     var label: String {
         switch self {
-        case .wet: "Wet"
-        case .dirty: "Dirty"
-        case .both: "Both"
+        case .wet: String(localized: "Wet")
+        case .dirty: String(localized: "Dirty")
+        case .both: String(localized: "Both")
         }
     }
 
     var historyTitle: String {
         switch self {
-        case .wet: "Wet Diaper"
-        case .dirty: "Dirty Diaper"
-        case .both: "Wet & Dirty"
+        case .wet: String(localized: "Wet Diaper")
+        case .dirty: String(localized: "Dirty Diaper")
+        case .both: String(localized: "Wet & Dirty")
         }
     }
 }

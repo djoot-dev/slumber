@@ -46,12 +46,12 @@ struct ContentView: View {
 
         var label: String {
             switch self {
-            case .all: "All"
-            case .sleep: "Sleep"
-            case .diaper: "Diaper"
-            case .nursing: "Nursing"
-            case .bottle: "Bottle"
-            case .pump: "Pump"
+            case .all: String(localized: "All")
+            case .sleep: String(localized: "Sleep")
+            case .diaper: String(localized: "Diaper")
+            case .nursing: String(localized: "Nursing")
+            case .bottle: String(localized: "Bottle")
+            case .pump: String(localized: "Pump")
             }
         }
     }
@@ -506,7 +506,10 @@ struct ContentView: View {
                     Spacer()
                 }
 
-                Text("\(SleepPredictionCopy.windowRange(start: windowStart, end: windowEnd)) · \(isBedtime ? "Night" : "Est. \(SleepFormatting.formatDuration(expectedDuration))") · Wake window ~\(SleepFormatting.formatDuration(prediction.typicalWakeWindow))")
+                let durationNote = isBedtime
+                    ? String(localized: "Night")
+                    : String(localized: "Est. \(SleepFormatting.formatDuration(expectedDuration))")
+                Text("\(SleepPredictionCopy.windowRange(start: windowStart, end: windowEnd)) · \(durationNote) · Wake window ~\(SleepFormatting.formatDuration(prediction.typicalWakeWindow))")
                     .font(.caption)
                     .foregroundStyle(SlumberTheme.textSecondary)
 
@@ -524,9 +527,15 @@ struct ContentView: View {
                     Spacer()
                 }
 
-                Text("\(SleepPredictionCopy.windowRange(start: windowStart, end: windowEnd)) · Typical \(isNightSleep ? "night" : "nap ~\(SleepFormatting.formatDuration(prediction.typicalNapDuration))")")
-                    .font(.caption)
-                    .foregroundStyle(SlumberTheme.textSecondary)
+                if isNightSleep {
+                    Text("\(SleepPredictionCopy.windowRange(start: windowStart, end: windowEnd)) · Typical night")
+                        .font(.caption)
+                        .foregroundStyle(SlumberTheme.textSecondary)
+                } else {
+                    Text("\(SleepPredictionCopy.windowRange(start: windowStart, end: windowEnd)) · Typical nap ~\(SleepFormatting.formatDuration(prediction.typicalNapDuration))")
+                        .font(.caption)
+                        .foregroundStyle(SlumberTheme.textSecondary)
+                }
 
             case let .stale(lastSleepEnd):
                 Text("Log a sleep to resume")
@@ -629,7 +638,7 @@ struct ContentView: View {
                                         .monospacedDigit()
                                         .foregroundStyle(SlumberTheme.textPrimary)
 
-                                    Text("· \(summary.sessionCount) \(summary.sessionCount == 1 ? "session" : "sessions")")
+                                    Text("· \(summary.sessionCount) sessions")
                                         .font(.caption)
                                         .foregroundStyle(SlumberTheme.textSecondary)
                                 }
@@ -750,7 +759,7 @@ struct ContentView: View {
                             if tracksDiapers {
                                 summaryStatTile(
                                     title: "Diapers",
-                                    value: "\(diaperCounts.wet)W · \(diaperCounts.dirty)D",
+                                    value: String(localized: "\(diaperCounts.wet)W · \(diaperCounts.dirty)D"),
                                     icon: "drop.fill",
                                     accent: QuickTrackerPalette.wet,
                                     compact: compact
@@ -800,7 +809,7 @@ struct ContentView: View {
     }
 
     private func summaryStatTile(
-        title: String,
+        title: LocalizedStringKey,
         value: String,
         icon: String,
         accent: Color,
@@ -1262,8 +1271,8 @@ private struct BabyHeroCard: View {
     }
 
     private var statusLabel: String {
-        guard let activeSleep else { return "Awake" }
-        return activeSleep.isPaused ? "Paused" : "Sleeping"
+        guard let activeSleep else { return String(localized: "Awake") }
+        return activeSleep.isPaused ? String(localized: "Paused") : String(localized: "Sleeping")
     }
 
     var body: some View {
@@ -1422,9 +1431,15 @@ private struct BabyHeroCard: View {
                             .font(.system(size: awakeFontSize, weight: .bold, design: .rounded))
                             .foregroundStyle(SlumberTheme.textPrimary)
 
-                        Text("Tap below when \(baby.hasName ? baby.trimmedName : "baby") falls asleep")
-                            .font(isMultiBaby ? .caption : .subheadline)
-                            .foregroundStyle(SlumberTheme.textSecondary)
+                        if baby.hasName {
+                            Text("Tap below when \(baby.trimmedName) falls asleep")
+                                .font(isMultiBaby ? .caption : .subheadline)
+                                .foregroundStyle(SlumberTheme.textSecondary)
+                        } else {
+                            Text("Tap below when baby falls asleep")
+                                .font(isMultiBaby ? .caption : .subheadline)
+                                .foregroundStyle(SlumberTheme.textSecondary)
+                        }
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -1571,7 +1586,7 @@ private struct BabyHeroCard: View {
                             leftMl: $pumpLeftDraft,
                             rightMl: $pumpRightDraft,
                             unit: volumeUnit,
-                            headerTitle: "Pump Output · \(durationLabel)",
+                            headerTitle: String(localized: "Pump Output · \(durationLabel)"),
                             onSkip: onSkipPumpVolume,
                             onSave: onSavePumpVolume
                         )
@@ -1584,7 +1599,7 @@ private struct BabyHeroCard: View {
                         BottleVolumeInputView(
                             volumeMl: $bottleDraft,
                             unit: volumeUnit,
-                            headerTitle: "Bottle Amount",
+                            headerTitle: String(localized: "Bottle Amount"),
                             onCancel: onCancelBottleAdjust,
                             onSave: onSaveBottleAdjust
                         )
@@ -1781,7 +1796,7 @@ private struct BabyHeroCard: View {
 
                 if let lastNursing {
                     let ago = relativeAgoText(from: lastNursing.startTime, to: referenceDate)
-                    let lastText = lastSide.map { "\(ago) · Last \($0.shortLabel)" } ?? ago
+                    let lastText = lastSide.map { String(localized: "\(ago) · Last \($0.shortLabel)") } ?? ago
                     Text(lastText)
                         .font(.caption2)
                         .foregroundStyle(SlumberTheme.textSecondary.opacity(0.85))
@@ -2051,9 +2066,9 @@ private struct BabyHeroCard: View {
     private func relativeAgoText(from date: Date, to now: Date) -> String {
         let elapsed = max(0, now.timeIntervalSince(date))
         if elapsed < 60 {
-            return "Just now"
+            return String(localized: "Just now")
         }
-        return "\(SleepFormatting.formatDuration(elapsed)) ago"
+        return String(localized: "\(SleepFormatting.formatDuration(elapsed)) ago")
     }
 }
 
@@ -2063,11 +2078,11 @@ private enum SleepPredictionCopy {
     static func title(for prediction: SleepPrediction) -> String {
         switch prediction.state {
         case let .nextSleep(_, _, _, _, isBedtime):
-            return isBedtime ? "Estimated Bedtime" : "Next Nap"
+            return isBedtime ? String(localized: "Estimated Bedtime") : String(localized: "Next Nap")
         case .expectedWake:
-            return "Expected Wake"
+            return String(localized: "Expected Wake")
         case .stale:
-            return "Sleep Predictions"
+            return String(localized: "Sleep Predictions")
         }
     }
 
@@ -2077,13 +2092,13 @@ private enum SleepPredictionCopy {
 
     static func relativeCountdown(to target: Date, windowStart: Date, windowEnd: Date, at now: Date) -> String {
         if now >= windowStart && now <= windowEnd {
-            return "Sweet spot"
+            return String(localized: "Sweet spot")
         }
         let delta = target.timeIntervalSince(now)
         if delta > 0 {
-            return "in \(SleepFormatting.formatDuration(delta))"
+            return String(localized: "in \(SleepFormatting.formatDuration(delta))")
         } else {
-            return "\(SleepFormatting.formatDuration(-delta)) past"
+            return String(localized: "\(SleepFormatting.formatDuration(-delta)) past")
         }
     }
 
@@ -2099,7 +2114,7 @@ private enum SleepPredictionCopy {
             let countdown = relativeCountdown(to: targetTime, windowStart: windowStart, windowEnd: windowEnd, at: now)
             return "\(label) ~\(time) · \(countdown)"
         case .stale:
-            return "Log a sleep to resume predictions"
+            return String(localized: "Log a sleep to resume predictions")
         }
     }
 }
@@ -2257,7 +2272,9 @@ private struct EventHistoryRow: View {
                 let end = endTime.formatted(date: .omitted, time: .shortened)
                 return "\(start) – \(end)"
             }
-            return event.isPaused ? "\(start) – Paused" : "\(start) – Ongoing"
+            return event.isPaused
+                ? String(localized: "\(start) – Paused")
+                : String(localized: "\(start) – Ongoing")
 
         case .diaper:
             return (event.diaperKind ?? .wet).historyTitle
@@ -2267,18 +2284,18 @@ private struct EventHistoryRow: View {
 
         case .bottle:
             if let ml = event.bottleMl {
-                return "Bottle · \(volumeUnit.format(ml: ml))"
+                return String(localized: "Bottle · \(volumeUnit.format(ml: ml))")
             }
-            return "Bottle"
+            return String(localized: "Bottle")
 
         case .pump:
             if event.isActive {
-                return "Pumping"
+                return String(localized: "Pumping")
             }
             if let total = event.pumpTotalMl, total > 0 {
-                return "Pumped \(volumeUnit.format(ml: total))"
+                return String(localized: "Pumped \(volumeUnit.format(ml: total))")
             }
-            return "Pumping Session"
+            return String(localized: "Pumping Session")
         }
     }
 
@@ -2295,7 +2312,7 @@ private struct EventHistoryRow: View {
 
         case .pump:
             if let left = event.pumpLeftMl, let right = event.pumpRightMl, left + right > 0 {
-                return "\(day) · \(time) · L \(volumeUnit.formatValue(ml: left)) · R \(volumeUnit.formatValue(ml: right))"
+                return String(localized: "\(day) · \(time) · L \(volumeUnit.formatValue(ml: left)) · R \(volumeUnit.formatValue(ml: right))")
             }
             return "\(day) · \(time)"
         }

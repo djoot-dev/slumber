@@ -30,6 +30,8 @@
 		AA0000010000000000000012 /* Baby.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000010000000000000109 /* Baby.swift */; };
 		AA0000010000000000000013 /* SleepNotificationManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000001000000000000010A /* SleepNotificationManager.swift */; };
 		AA0000010000000000000014 /* SleepNotificationManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000001000000000000010A /* SleepNotificationManager.swift */; };
+		AA0000010000000000000015 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = AA000001000000000000010B /* Localizable.xcstrings */; };
+		AA0000010000000000000016 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = AA000001000000000000010B /* Localizable.xcstrings */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -70,6 +72,7 @@
 		AA0000010000000000000108 /* SleepPredictionEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SleepPredictionEngine.swift; sourceTree = "<group>"; };
 		AA0000010000000000000109 /* Baby.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Baby.swift; sourceTree = "<group>"; };
 		AA000001000000000000010A /* SleepNotificationManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SleepNotificationManager.swift; sourceTree = "<group>"; };
+		AA000001000000000000010B /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -167,6 +170,7 @@
 				AA0000010000000000000108 /* SleepPredictionEngine.swift */,
 				AA0000010000000000000109 /* Baby.swift */,
 				AA000001000000000000010A /* SleepNotificationManager.swift */,
+				AA000001000000000000010B /* Localizable.xcstrings */,
 			);
 			path = Shared;
 			sourceTree = "<group>";
@@ -238,6 +242,7 @@
 			knownRegions = (
 				en,
 				Base,
+				da,
 			);
 			mainGroup = 000000000000000000000001;
 			minimizedProjectReferenceProxies = 1;
@@ -256,11 +261,13 @@
 		000000000000000140000000 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			files = (
+				AA0000010000000000000015 /* Localizable.xcstrings in Resources */,
 			);
 		};
 		65B9764130C5E12D00966935 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			files = (
+				AA0000010000000000000016 /* Localizable.xcstrings in Resources */,
 			);
 		};
 /* End PBXResourcesBuildPhase section */
@@ -445,7 +452,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = slumber/slumber.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 8;
+				CURRENT_PROJECT_VERSION = 9;
 				DEVELOPMENT_TEAM = JK5LXSHG8Q;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_PREVIEWS = YES;
@@ -493,7 +500,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = slumber/slumber.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 8;
+				CURRENT_PROJECT_VERSION = 9;
 				DEVELOPMENT_TEAM = JK5LXSHG8Q;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_PREVIEWS = YES;

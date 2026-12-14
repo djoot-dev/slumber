@@ -55,11 +55,11 @@ enum SleepFormatting {
         let minutes = totalMinutes % 60
 
         if hours > 0 && minutes > 0 {
-            return "\(hours)h \(minutes)m"
+            return String(localized: "\(hours)h \(minutes)m")
         } else if hours > 0 {
-            return "\(hours)h"
+            return String(localized: "\(hours)h")
         } else {
-            return "\(minutes)m"
+            return String(localized: "\(minutes)m")
         }
     }
 
@@ -86,10 +86,10 @@ enum SleepFormatting {
     static func relativeDayLabel(for date: Date, relativeTo referenceDate: Date = .now) -> String {
         let calendar = Calendar.current
         if calendar.isDate(date, inSameDayAs: referenceDate) {
-            return "Today"
+            return String(localized: "Today")
         } else if let yesterday = calendar.date(byAdding: .day, value: -1, to: referenceDate),
                   calendar.isDate(date, inSameDayAs: yesterday) {
-            return "Yesterday"
+            return String(localized: "Yesterday")
         } else {
             return date.formatted(.dateTime.month(.abbreviated).day())
         }

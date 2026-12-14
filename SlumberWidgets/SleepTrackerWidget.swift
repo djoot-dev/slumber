@@ -12,7 +12,7 @@ struct SleepTrackerEntry: TimelineEntry {
     var primarySnapshot: BabySleepSnapshot {
         babies.first ?? BabySleepSnapshot(
             id: UUID(),
-            name: "Baby",
+            name: String(localized: "Baby"),
             hasCustomName: false,
             colorToken: BabyColor.amber.rawValue,
             activeSleepStart: nil,
@@ -427,7 +427,7 @@ struct SleepTrackerWidgetEntryView: View {
         .padding(2)
     }
 
-    private func largeStatCard(title: String, value: String, symbol: String, color: Color) -> some View {
+    private func largeStatCard(title: LocalizedStringKey, value: String, symbol: String, color: Color) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 5) {
                 Image(systemName: symbol)
@@ -585,7 +585,9 @@ struct SleepTrackerWidgetEntryView: View {
     }
 
     private func statusTitle(for snapshot: BabySleepSnapshot, showName: Bool) -> String {
-        let state = snapshot.isSleeping ? (snapshot.isPaused ? "Paused" : "Sleeping") : "Awake"
+        let state = snapshot.isSleeping
+            ? (snapshot.isPaused ? String(localized: "Paused") : String(localized: "Sleeping"))
+            : String(localized: "Awake")
         if showName {
             return "\(snapshot.name) · \(state)"
         }
@@ -671,7 +673,7 @@ struct SleepTrackerWidgetEntryView: View {
             HStack(spacing: 5) {
                 Image(systemName: buttonSymbol(for: snapshot))
                     .font(.caption.weight(.semibold))
-                Text(compact ? (snapshot.isSleeping ? "Wake" : "Sleep") : buttonTitle(for: snapshot))
+                Text(compact ? (snapshot.isSleeping ? String(localized: "Wake") : String(localized: "Sleep")) : buttonTitle(for: snapshot))
                     .font(compact ? .caption.weight(.semibold) : .subheadline.weight(.semibold))
             }
             .foregroundStyle(snapshot.isSleeping ? SlumberWidgetTheme.softCream : accent.color)
@@ -691,7 +693,7 @@ struct SleepTrackerWidgetEntryView: View {
     }
 
     private func buttonTitle(for snapshot: BabySleepSnapshot) -> String {
-        snapshot.isSleeping ? "Wake Up" : "Start Sleep"
+        snapshot.isSleeping ? String(localized: "Wake Up") : String(localized: "Start Sleep")
     }
 
     private func buttonSymbol(for snapshot: BabySleepSnapshot) -> String {
@@ -701,7 +703,7 @@ struct SleepTrackerWidgetEntryView: View {
     private func awakeSummaryText(for snapshot: BabySleepSnapshot) -> String {
         guard let lastSleepEnd = snapshot.lastSleepEnd,
               !SleepPredictionEngine.isAwakeDurationStale(since: lastSleepEnd, at: entry.date) else {
-            return "Ready to track"
+            return String(localized: "Ready to track")
         }
         return Self.formatAwakeDuration(since: lastSleepEnd, at: entry.date)
     }
@@ -719,11 +721,11 @@ struct SleepTrackerWidgetEntryView: View {
         let minutes = totalMinutes % 60
 
         if hours > 0 && minutes > 0 {
-            return "Awake for \(hours)h \(minutes)m"
+            return String(localized: "Awake for \(hours)h \(minutes)m")
         } else if hours > 0 {
-            return "Awake for \(hours)h"
+            return String(localized: "Awake for \(hours)h")
         } else {
-            return "Awake for \(minutes)m"
+            return String(localized: "Awake for \(minutes)m")
         }
     }
 
