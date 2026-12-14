@@ -239,8 +239,8 @@ final class SleepNotificationManager {
             let request = UNNotificationRequest(identifier: identifier, content: content, trigger: trigger)
             try? await center.add(request)
 
-        case .expectedWake:
-            // Baby is already asleep — clear any stale delivered "window opening" alert.
+        case .expectedWake, .stale:
+            // Baby is already asleep or tracking is stale — clear any stale delivered "window opening" alert.
             center.removeDeliveredNotifications(withIdentifiers: [identifier])
         }
     }

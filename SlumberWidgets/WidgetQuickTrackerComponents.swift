@@ -189,7 +189,11 @@ struct BabySleepSnapshot: Identifiable, Sendable {
 
     /// True if any displayed relative timestamp ("Awake for...", "15m ago") needs periodic minute updates.
     var needsMinuteRefresh: Bool {
-        if !isSleeping && lastSleepEnd != nil { return true }
+        if !isSleeping,
+           let lastSleepEnd,
+           !SleepPredictionEngine.isAwakeDurationStale(since: lastSleepEnd) {
+            return true
+        }
         if trackDiapers && lastDiaperTime != nil { return true }
         if trackNursing && lastNursingTime != nil { return true }
         if trackBottle && lastBottleTime != nil { return true }

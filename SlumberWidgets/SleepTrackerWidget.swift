@@ -207,9 +207,15 @@ struct SleepTrackerWidgetEntryView: View {
                         .minimumScaleFactor(0.8)
 
                     if let lastEnd = snapshot.lastSleepEnd {
-                        Text("Ended \(lastEnd.formatted(date: .omitted, time: .shortened))")
-                            .font(.caption)
-                            .foregroundStyle(SlumberWidgetTheme.mutedText)
+                        if SleepPredictionEngine.isAwakeDurationStale(since: lastEnd, at: entry.date) {
+                            Text("Last sleep \(Self.formatRelativeLastSleep(lastEnd, at: entry.date))")
+                                .font(.caption)
+                                .foregroundStyle(SlumberWidgetTheme.mutedText)
+                        } else {
+                            Text("Ended \(lastEnd.formatted(date: .omitted, time: .shortened))")
+                                .font(.caption)
+                                .foregroundStyle(SlumberWidgetTheme.mutedText)
+                        }
                     } else {
                         Text("Tap to begin tracking")
                             .font(.caption)
@@ -330,9 +336,15 @@ struct SleepTrackerWidgetEntryView: View {
                             .minimumScaleFactor(0.8)
 
                         if let lastEnd = snapshot.lastSleepEnd {
-                            Text("Woke at \(lastEnd.formatted(date: .omitted, time: .shortened))")
-                                .font(.caption2)
-                                .foregroundStyle(SlumberWidgetTheme.mutedText)
+                            if SleepPredictionEngine.isAwakeDurationStale(since: lastEnd, at: entry.date) {
+                                Text("Last sleep \(Self.formatRelativeLastSleep(lastEnd, at: entry.date))")
+                                    .font(.caption2)
+                                    .foregroundStyle(SlumberWidgetTheme.mutedText)
+                            } else {
+                                Text("Woke at \(lastEnd.formatted(date: .omitted, time: .shortened))")
+                                    .font(.caption2)
+                                    .foregroundStyle(SlumberWidgetTheme.mutedText)
+                            }
                         } else {
                             Text("Tap to begin tracking")
                                 .font(.caption2)
@@ -687,10 +699,18 @@ struct SleepTrackerWidgetEntryView: View {
     }
 
     private func awakeSummaryText(for snapshot: BabySleepSnapshot) -> String {
-        guard let lastSleepEnd = snapshot.lastSleepEnd else {
-            return "Ready to sleep"
+        guard let lastSleepEnd = snapshot.lastSleepEnd,
+              !SleepPredictionEngine.isAwakeDurationStale(since: lastSleepEnd, at: entry.date) else {
+            return "Ready to track"
         }
         return Self.formatAwakeDuration(since: lastSleepEnd, at: entry.date)
+    }
+
+    static func formatRelativeLastSleep(_ endDate: Date, at currentDate: Date) -> String {
+        let formatter = RelativeDateTimeFormatter()
+        formatter.unitsStyle = .full
+        formatter.dateTimeStyle = .named
+        return formatter.localizedString(for: endDate, relativeTo: currentDate)
     }
 
     static func formatAwakeDuration(since endDate: Date, at currentDate: Date) -> String {

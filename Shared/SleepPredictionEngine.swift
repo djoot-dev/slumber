@@ -45,6 +45,8 @@ struct SleepPrediction: Sendable {
             targetTime: Date,
             isNightSleep: Bool
         )
+        /// Last logged sleep ended too long ago to reliably anchor the next sleep window.
+        case stale(lastSleepEnd: Date)
     }
 
     let state: State
@@ -58,6 +60,20 @@ struct SleepPrediction: Sendable {
 /// Pure, deterministic sleep predictor combining age-based pediatric baselines
 /// with recency-weighted personal wake windows and sleep durations.
 enum SleepPredictionEngine {
+    /// Duration since the last completed sleep after which awake tracking and
+    /// next-sleep anchoring are treated as stale (16 hours).
+    static let staleAwakeThreshold: TimeInterval = 16 * 3600
+
+    /// Upper sanity cap on completed sleep duration (18 hours) so an accidentally
+    /// left-running timer cannot skew learned night sleep averages.
+    static let maxCompletedSleepDuration: TimeInterval = 18 * 3600
+
+    /// Returns `true` when `lastSleepEnd` is far enough in the past that showing an
+    /// ongoing awake duration or anchoring the next nap window is no longer meaningful.
+    static func isAwakeDurationStale(since lastSleepEnd: Date, at referenceDate: Date = .now) -> Bool {
+        referenceDate.timeIntervalSince(lastSleepEnd) >= staleAwakeThreshold
+    }
+
     /// Pediatric baseline parameters for a given age in months.
     struct AgeBaseline: Sendable {
         let wakeWindow: TimeInterval
@@ -181,10 +197,18 @@ enum SleepPredictionEngine {
             .sorted { $0.startTime < $1.startTime }
 
         let activeSleep = sleepEvents.last { $0.isActive }
+        let latestCompletedSleepEnd = sleepEvents
+            .compactMap(\.endTime)
+            .filter { $0 <= referenceDate }
+            .max()
         let lookbackStart = calendar.date(byAdding: .day, value: -14, to: referenceDate) ?? referenceDate
         let completedSleeps = sleepEvents.filter { event in
             guard let endTime = event.endTime else { return false }
-            return endTime >= lookbackStart && endTime <= referenceDate && event.duration(at: referenceDate) >= 5 * 60
+            let duration = event.duration(at: referenceDate)
+            return endTime >= lookbackStart
+                && endTime <= referenceDate
+                && duration >= 5 * 60
+                && duration <= maxCompletedSleepDuration
         }
 
         // Extract valid wake windows between consecutive completed sleeps (15m to 12h).
@@ -282,7 +306,7 @@ enum SleepPredictionEngine {
 
         // Build primary prediction state.
         let state: SleepPrediction.State
-        let projectionAnchorEnd: Date
+        let projectionAnchorEnd: Date?
 
         if let activeSleep {
             let isNight = isNightSleepStart(
@@ -304,8 +328,12 @@ enum SleepPredictionEngine {
                 isNightSleep: isNight
             )
             projectionAnchorEnd = clampedTarget
+        } else if let latestEnd = latestCompletedSleepEnd,
+                  isAwakeDurationStale(since: latestEnd, at: referenceDate) {
+            state = .stale(lastSleepEnd: latestEnd)
+            projectionAnchorEnd = nil
         } else {
-            let lastWake = completedSleeps.last?.endTime ?? referenceDate
+            let lastWake = completedSleeps.last?.endTime ?? latestCompletedSleepEnd ?? referenceDate
             let bucket = WakeBucket.from(date: lastWake, calendar: calendar)
             let bucketSamples = (bucketedWakeWindows[bucket]?.count ?? 0) >= 2
                 ? bucketedWakeWindows[bucket]!
@@ -336,17 +364,22 @@ enum SleepPredictionEngine {
         }
 
         // Build projected remaining sleep blocks for today's 24h rhythm chart.
-        let projectedTodayBlocks = buildProjectedBlocksForToday(
-            activeSleep: activeSleep,
-            lastWake: completedSleeps.last?.endTime,
-            firstProjectedWake: projectionAnchorEnd,
-            wakeWindow: overallWake.value,
-            napDuration: typicalNap.value,
-            nightDuration: typicalNight.value,
-            bedtimeHour: bedtimeHour,
-            referenceDate: referenceDate,
-            calendar: calendar
-        )
+        let projectedTodayBlocks: [ProjectedSleepBlock]
+        if let projectionAnchorEnd {
+            projectedTodayBlocks = buildProjectedBlocksForToday(
+                activeSleep: activeSleep,
+                lastWake: completedSleeps.last?.endTime ?? latestCompletedSleepEnd,
+                firstProjectedWake: projectionAnchorEnd,
+                wakeWindow: overallWake.value,
+                napDuration: typicalNap.value,
+                nightDuration: typicalNight.value,
+                bedtimeHour: bedtimeHour,
+                referenceDate: referenceDate,
+                calendar: calendar
+            )
+        } else {
+            projectedTodayBlocks = []
+        }
 
         return SleepPrediction(
             state: state,

@@ -527,6 +527,15 @@ struct ContentView: View {
                 Text("\(SleepPredictionCopy.windowRange(start: windowStart, end: windowEnd)) · Typical \(isNightSleep ? "night" : "nap ~\(SleepFormatting.formatDuration(prediction.typicalNapDuration))")")
                     .font(.caption)
                     .foregroundStyle(SlumberTheme.textSecondary)
+
+            case let .stale(lastSleepEnd):
+                Text("Log a sleep to resume")
+                    .font(.system(size: 20, weight: .bold, design: .rounded))
+                    .foregroundStyle(SlumberTheme.textPrimary)
+
+                Text("Last sleep \(SleepFormatting.relativeTimePhrase(for: lastSleepEnd, relativeTo: referenceDate)) · Wake window ~\(SleepFormatting.formatDuration(prediction.typicalWakeWindow))")
+                    .font(.caption)
+                    .foregroundStyle(SlumberTheme.textSecondary)
             }
         }
         .padding(18)
@@ -1391,13 +1400,23 @@ private struct BabyHeroCard: View {
             TimelineView(.periodic(from: .now, by: 60)) { context in
                 VStack(alignment: .leading, spacing: 4) {
                     if let lastEnd = lastCompletedSleep?.endTime {
-                        Text("Awake for \(SleepFormatting.formatDuration(context.date.timeIntervalSince(lastEnd)))")
-                            .font(.system(size: awakeFontSize, weight: .bold, design: .rounded))
-                            .foregroundStyle(SlumberTheme.textPrimary)
+                        if SleepPredictionEngine.isAwakeDurationStale(since: lastEnd, at: context.date) {
+                            Text("Ready to track")
+                                .font(.system(size: awakeFontSize, weight: .bold, design: .rounded))
+                                .foregroundStyle(SlumberTheme.textPrimary)
 
-                        Text("Last woke at \(lastEnd.formatted(date: .omitted, time: .shortened))")
-                            .font(isMultiBaby ? .caption : .subheadline)
-                            .foregroundStyle(SlumberTheme.textSecondary)
+                            Text("Last sleep \(SleepFormatting.relativeTimePhrase(for: lastEnd, relativeTo: context.date))")
+                                .font(isMultiBaby ? .caption : .subheadline)
+                                .foregroundStyle(SlumberTheme.textSecondary)
+                        } else {
+                            Text("Awake for \(SleepFormatting.formatDuration(context.date.timeIntervalSince(lastEnd)))")
+                                .font(.system(size: awakeFontSize, weight: .bold, design: .rounded))
+                                .foregroundStyle(SlumberTheme.textPrimary)
+
+                            Text("Last woke at \(lastEnd.formatted(date: .omitted, time: .shortened))")
+                                .font(isMultiBaby ? .caption : .subheadline)
+                                .foregroundStyle(SlumberTheme.textSecondary)
+                        }
                     } else {
                         Text("Ready to track")
                             .font(.system(size: awakeFontSize, weight: .bold, design: .rounded))
@@ -2047,6 +2066,8 @@ private enum SleepPredictionCopy {
             return isBedtime ? "Estimated Bedtime" : "Next Nap"
         case .expectedWake:
             return "Expected Wake"
+        case .stale:
+            return "Sleep Predictions"
         }
     }
 
@@ -2077,6 +2098,8 @@ private enum SleepPredictionCopy {
             let time = targetTime.formatted(date: .omitted, time: .shortened)
             let countdown = relativeCountdown(to: targetTime, windowStart: windowStart, windowEnd: windowEnd, at: now)
             return "\(label) ~\(time) · \(countdown)"
+        case .stale:
+            return "Log a sleep to resume predictions"
         }
     }
 }

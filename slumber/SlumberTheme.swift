@@ -94,4 +94,12 @@ enum SleepFormatting {
             return date.formatted(.dateTime.month(.abbreviated).day())
         }
     }
+
+    /// Formats a past timestamp as a natural relative phrase (e.g. `17 hours ago`, `yesterday`, `5 days ago`).
+    static func relativeTimePhrase(for date: Date, relativeTo referenceDate: Date = .now) -> String {
+        let formatter = RelativeDateTimeFormatter()
+        formatter.unitsStyle = .full
+        formatter.dateTimeStyle = .named
+        return formatter.localizedString(for: date, relativeTo: referenceDate)
+    }
 }
