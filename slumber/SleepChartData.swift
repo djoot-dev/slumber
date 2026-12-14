@@ -214,3 +214,382 @@ enum SleepChartDataBuilder {
         )
     }
 }
+
+// MARK: - Feed Correlation Markers (24-Hour Rhythm)
+
+/// Distinguishes bottle vs. nursing markers plotted on the 24-hour sleep rhythm chart.
+enum FeedRhythmKind: String, CaseIterable, Plottable {
+    case bottle = "Bottle"
+    case nursing = "Nursing"
+}
+
+/// A single feeding timestamp positioned on the 24-hour rhythm chart (`day` + `hour` in `0...24`).
+struct FeedRhythmMarker: Identifiable {
+    let id: UUID
+    let day: Date
+    let hour: Double
+    let kind: FeedRhythmKind
+    let volumeMl: Int?
+    let nursingSide: NursingSide?
+}
+
+// MARK: - Daily Bottle & Pump Volume Trends
+
+/// Aggregated feeding or pumping volume for a single calendar day (canonical milliliters).
+struct DailyVolumeTotal: Identifiable {
+    let day: Date
+    let totalMl: Int
+    let sessionCount: Int
+    let leftMl: Int
+    let rightMl: Int
+
+    var id: Date { day }
+}
+
+/// Complete precomputed volume dataset for either Bottle or Pumping trends.
+struct VolumeTrendsSummary {
+    let dailyTotals: [DailyVolumeTotal]
+    let averageDailyMl: Double
+    let averageSessionsPerDay: Double
+    let averagePerSessionMl: Double
+    let averageLeftMl: Double
+    let averageRightMl: Double
+    let totalMl: Int
+    let totalSessions: Int
+    let daysWithData: Int
+
+    var hasAnyData: Bool {
+        daysWithData > 0
+    }
+}
+
+// MARK: - Daily Diaper Trends
+
+/// Stacked bar categories for daily diaper counts.
+enum DiaperChartCategory: String, CaseIterable, Plottable {
+    case wet = "Wet"
+    case both = "Both"
+    case dirty = "Dirty"
+}
+
+/// Aggregated diaper counts for a single calendar day.
+struct DailyDiaperTotal: Identifiable {
+    let day: Date
+    let wetCount: Int
+    let bothCount: Int
+    let dirtyCount: Int
+
+    var id: Date { day }
+    var totalCount: Int { wetCount + bothCount + dirtyCount }
+    /// Total wet diapers (wet-only + wet & dirty), matching pediatric wet-diaper checks.
+    var totalWetCount: Int { wetCount + bothCount }
+    /// Total dirty diapers (dirty-only + wet & dirty).
+    var totalDirtyCount: Int { dirtyCount + bothCount }
+}
+
+/// A single stacked bar segment for a calendar day's diaper counts.
+struct DailyDiaperSegment: Identifiable {
+    let day: Date
+    let category: DiaperChartCategory
+    let count: Int
+
+    var id: String { "\(day.timeIntervalSince1970)-\(category.rawValue)" }
+}
+
+/// Complete precomputed diaper dataset for `TrendsView`.
+struct DiaperTrendsSummary {
+    let dailyTotals: [DailyDiaperTotal]
+    let dailySegments: [DailyDiaperSegment]
+    let averageDailyTotal: Double
+    let averageDailyWet: Double
+    let averageDailyDirty: Double
+    let todayTotalCount: Int
+    let todayWetCount: Int
+    let daysWithData: Int
+
+    var hasAnyData: Bool {
+        daysWithData > 0
+    }
+}
+
+/// Pure helpers that transform bottle, pump, nursing, and diaper `TrackingEvent` records into Swift Charts models.
+enum TrendsChartDataBuilder {
+    /// Builds daily bottle volume totals for the trailing `range` days ending on `referenceDate`.
+    static func buildBottle(
+        from events: [TrackingEvent],
+        range: SleepPeriodRange,
+        referenceDate: Date = .now,
+        calendar: Calendar = .current
+    ) -> VolumeTrendsSummary {
+        buildVolume(
+            from: events,
+            eventType: .bottle,
+            range: range,
+            referenceDate: referenceDate,
+            calendar: calendar
+        )
+    }
+
+    /// Builds daily pumping volume totals for the trailing `range` days ending on `referenceDate`.
+    static func buildPump(
+        from events: [TrackingEvent],
+        range: SleepPeriodRange,
+        referenceDate: Date = .now,
+        calendar: Calendar = .current
+    ) -> VolumeTrendsSummary {
+        buildVolume(
+            from: events,
+            eventType: .pump,
+            range: range,
+            referenceDate: referenceDate,
+            calendar: calendar
+        )
+    }
+
+    private static func buildVolume(
+        from events: [TrackingEvent],
+        eventType: EventType,
+        range: SleepPeriodRange,
+        referenceDate: Date,
+        calendar: Calendar
+    ) -> VolumeTrendsSummary {
+        guard let window = dateWindow(range: range, referenceDate: referenceDate, calendar: calendar) else {
+            return VolumeTrendsSummary(
+                dailyTotals: [],
+                averageDailyMl: 0,
+                averageSessionsPerDay: 0,
+                averagePerSessionMl: 0,
+                averageLeftMl: 0,
+                averageRightMl: 0,
+                totalMl: 0,
+                totalSessions: 0,
+                daysWithData: 0
+            )
+        }
+
+        var mlByDay: [Date: Int] = [:]
+        var countByDay: [Date: Int] = [:]
+        var leftMlByDay: [Date: Int] = [:]
+        var rightMlByDay: [Date: Int] = [:]
+
+        for day in window.orderedDays {
+            mlByDay[day] = 0
+            countByDay[day] = 0
+            leftMlByDay[day] = 0
+            rightMlByDay[day] = 0
+        }
+
+        for event in events where event.type == eventType {
+            guard event.startTime >= window.start, event.startTime < window.end else { continue }
+            let day = calendar.startOfDay(for: event.startTime)
+
+            switch eventType {
+            case .bottle:
+                let ml = max(0, event.bottleMl ?? 0)
+                mlByDay[day, default: 0] += ml
+                countByDay[day, default: 0] += 1
+            case .pump:
+                // Only count pump sessions that have recorded volume output (or are completed).
+                guard let totalPumpMl = event.pumpTotalMl, totalPumpMl > 0 else { continue }
+                mlByDay[day, default: 0] += totalPumpMl
+                leftMlByDay[day, default: 0] += max(0, event.pumpLeftMl ?? 0)
+                rightMlByDay[day, default: 0] += max(0, event.pumpRightMl ?? 0)
+                countByDay[day, default: 0] += 1
+            default:
+                continue
+            }
+        }
+
+        let dailyTotals: [DailyVolumeTotal] = window.orderedDays.map { day in
+            DailyVolumeTotal(
+                day: day,
+                totalMl: mlByDay[day] ?? 0,
+                sessionCount: countByDay[day] ?? 0,
+                leftMl: leftMlByDay[day] ?? 0,
+                rightMl: rightMlByDay[day] ?? 0
+            )
+        }
+
+        let populatedDays = dailyTotals.filter { $0.totalMl > 0 || $0.sessionCount > 0 }
+        let daysWithData = populatedDays.count
+        let totalMl = populatedDays.reduce(0) { $0 + $1.totalMl }
+        let totalSessions = populatedDays.reduce(0) { $0 + $1.sessionCount }
+        let totalLeft = populatedDays.reduce(0) { $0 + $1.leftMl }
+        let totalRight = populatedDays.reduce(0) { $0 + $1.rightMl }
+
+        let avgDailyMl = daysWithData > 0 ? Double(totalMl) / Double(daysWithData) : 0
+        let avgSessions = daysWithData > 0 ? Double(totalSessions) / Double(daysWithData) : 0
+        let avgPerSession = totalSessions > 0 ? Double(totalMl) / Double(totalSessions) : 0
+        let avgLeft = totalSessions > 0 ? Double(totalLeft) / Double(totalSessions) : 0
+        let avgRight = totalSessions > 0 ? Double(totalRight) / Double(totalSessions) : 0
+
+        return VolumeTrendsSummary(
+            dailyTotals: dailyTotals,
+            averageDailyMl: avgDailyMl,
+            averageSessionsPerDay: avgSessions,
+            averagePerSessionMl: avgPerSession,
+            averageLeftMl: avgLeft,
+            averageRightMl: avgRight,
+            totalMl: totalMl,
+            totalSessions: totalSessions,
+            daysWithData: daysWithData
+        )
+    }
+
+    /// Builds daily diaper counts (wet, both, dirty) for the trailing `range` days ending on `referenceDate`.
+    static func buildDiapers(
+        from events: [TrackingEvent],
+        range: SleepPeriodRange,
+        referenceDate: Date = .now,
+        calendar: Calendar = .current
+    ) -> DiaperTrendsSummary {
+        guard let window = dateWindow(range: range, referenceDate: referenceDate, calendar: calendar) else {
+            return DiaperTrendsSummary(
+                dailyTotals: [],
+                dailySegments: [],
+                averageDailyTotal: 0,
+                averageDailyWet: 0,
+                averageDailyDirty: 0,
+                todayTotalCount: 0,
+                todayWetCount: 0,
+                daysWithData: 0
+            )
+        }
+
+        var wetByDay: [Date: Int] = [:]
+        var bothByDay: [Date: Int] = [:]
+        var dirtyByDay: [Date: Int] = [:]
+
+        for day in window.orderedDays {
+            wetByDay[day] = 0
+            bothByDay[day] = 0
+            dirtyByDay[day] = 0
+        }
+
+        for event in events where event.type == .diaper {
+            guard event.startTime >= window.start, event.startTime < window.end else { continue }
+            let day = calendar.startOfDay(for: event.startTime)
+            switch event.diaperKind ?? .wet {
+            case .wet:
+                wetByDay[day, default: 0] += 1
+            case .both:
+                bothByDay[day, default: 0] += 1
+            case .dirty:
+                dirtyByDay[day, default: 0] += 1
+            }
+        }
+
+        let dailyTotals: [DailyDiaperTotal] = window.orderedDays.map { day in
+            DailyDiaperTotal(
+                day: day,
+                wetCount: wetByDay[day] ?? 0,
+                bothCount: bothByDay[day] ?? 0,
+                dirtyCount: dirtyByDay[day] ?? 0
+            )
+        }
+
+        let dailySegments: [DailyDiaperSegment] = dailyTotals.flatMap { total in
+            [
+                DailyDiaperSegment(day: total.day, category: .wet, count: total.wetCount),
+                DailyDiaperSegment(day: total.day, category: .both, count: total.bothCount),
+                DailyDiaperSegment(day: total.day, category: .dirty, count: total.dirtyCount),
+            ]
+        }
+
+        let populatedDays = dailyTotals.filter { $0.totalCount > 0 }
+        let daysWithData = populatedDays.count
+        let avgTotal = daysWithData > 0
+            ? Double(populatedDays.reduce(0) { $0 + $1.totalCount }) / Double(daysWithData)
+            : 0
+        let avgWet = daysWithData > 0
+            ? Double(populatedDays.reduce(0) { $0 + $1.totalWetCount }) / Double(daysWithData)
+            : 0
+        let avgDirty = daysWithData > 0
+            ? Double(populatedDays.reduce(0) { $0 + $1.totalDirtyCount }) / Double(daysWithData)
+            : 0
+
+        let todayTotal = dailyTotals.last
+        return DiaperTrendsSummary(
+            dailyTotals: dailyTotals,
+            dailySegments: dailySegments,
+            averageDailyTotal: avgTotal,
+            averageDailyWet: avgWet,
+            averageDailyDirty: avgDirty,
+            todayTotalCount: todayTotal?.totalCount ?? 0,
+            todayWetCount: todayTotal?.totalWetCount ?? 0,
+            daysWithData: daysWithData
+        )
+    }
+
+    /// Builds bottle and/or nursing dot markers for the 24-hour rhythm chart.
+    static func buildFeedRhythmMarkers(
+        from events: [TrackingEvent],
+        range: SleepPeriodRange,
+        includeBottle: Bool,
+        includeNursing: Bool,
+        referenceDate: Date = .now,
+        calendar: Calendar = .current
+    ) -> [FeedRhythmMarker] {
+        guard includeBottle || includeNursing,
+              let window = dateWindow(range: range, referenceDate: referenceDate, calendar: calendar) else {
+            return []
+        }
+
+        var markers: [FeedRhythmMarker] = []
+        for event in events {
+            guard event.startTime >= window.start, event.startTime < window.end else { continue }
+            let kind: FeedRhythmKind
+            switch event.type {
+            case .bottle where includeBottle:
+                kind = .bottle
+            case .nursing where includeNursing:
+                kind = .nursing
+            default:
+                continue
+            }
+
+            let day = calendar.startOfDay(for: event.startTime)
+            let hour = max(0, min(24, event.startTime.timeIntervalSince(day) / 3600.0))
+            markers.append(
+                FeedRhythmMarker(
+                    id: event.id,
+                    day: day,
+                    hour: hour,
+                    kind: kind,
+                    volumeMl: event.bottleMl,
+                    nursingSide: event.nursingSide
+                )
+            )
+        }
+
+        return markers
+    }
+
+    private struct DateWindow {
+        let start: Date
+        let end: Date
+        let orderedDays: [Date]
+    }
+
+    private static func dateWindow(
+        range: SleepPeriodRange,
+        referenceDate: Date,
+        calendar: Calendar
+    ) -> DateWindow? {
+        let todayStart = calendar.startOfDay(for: referenceDate)
+        guard let windowStart = calendar.date(byAdding: .day, value: -(range.rawValue - 1), to: todayStart),
+              let windowEnd = calendar.date(byAdding: .day, value: 1, to: todayStart)
+        else {
+            return nil
+        }
+
+        var orderedDays: [Date] = []
+        orderedDays.reserveCapacity(range.rawValue)
+        for offset in 0..<range.rawValue {
+            if let day = calendar.date(byAdding: .day, value: offset, to: windowStart) {
+                orderedDays.append(day)
+            }
+        }
+        return DateWindow(start: windowStart, end: windowEnd, orderedDays: orderedDays)
+    }
+}

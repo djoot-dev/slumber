@@ -2,8 +2,16 @@ import Charts
 import SwiftData
 import SwiftUI
 
-/// Visualizes multi-day sleep patterns with Swift Charts (daily totals + 24-hour rhythm).
+/// Visualizes multi-day sleep, feeding/pumping volume, and diaper patterns with Swift Charts.
 struct TrendsView: View {
+    private enum TrendsTab: String, Identifiable {
+        case sleep
+        case volume
+        case diapers
+
+        var id: String { rawValue }
+    }
+
     @Query(sort: [
         SortDescriptor(\Baby.sortOrder, order: .forward),
         SortDescriptor(\Baby.createdAt, order: .forward)
@@ -14,8 +22,11 @@ struct TrendsView: View {
     private var allEvents: [TrackingEvent]
 
     @State private var selectedBabyID: UUID?
+    @State private var selectedTab: TrendsTab = .sleep
     @State private var selectedRange: SleepPeriodRange = .sevenDays
     @State private var selectedDay: Date?
+    @State private var showFeedOverlay = true
+    @State private var volumeUnit: VolumeUnit = BabyProfileStore.volumeUnit
 
     private var selectedBaby: Baby? {
         if let selectedBabyID, let match = babies.first(where: { $0.id == selectedBabyID }) {
@@ -24,11 +35,47 @@ struct TrendsView: View {
         return babies.first
     }
 
-    private var filteredEvents: [TrackingEvent] {
-        guard babies.count > 1, let selectedBaby else {
-            return allEvents
+    private var isBottleEnabled: Bool {
+        selectedBaby?.trackBottle ?? false
+    }
+
+    private var isPumpEnabled: Bool {
+        selectedBaby?.trackPumping ?? false
+    }
+
+    private var isNursingEnabled: Bool {
+        selectedBaby?.trackNursing ?? false
+    }
+
+    private var isDiaperEnabled: Bool {
+        selectedBaby?.trackDiapers ?? false
+    }
+
+    private var canShowFeedOverlay: Bool {
+        isBottleEnabled || isNursingEnabled
+    }
+
+    private var availableTabs: [TrendsTab] {
+        var tabs: [TrendsTab] = [.sleep]
+        if isBottleEnabled || isPumpEnabled {
+            tabs.append(.volume)
         }
-        return allEvents.filter { $0.baby?.id == selectedBaby.id }
+        if isDiaperEnabled {
+            tabs.append(.diapers)
+        }
+        return tabs
+    }
+
+    private var activeTab: TrendsTab {
+        availableTabs.contains(selectedTab) ? selectedTab : .sleep
+    }
+
+    private var filteredEvents: [TrackingEvent] {
+        let validEvents = allEvents.filter { !$0.isDetachedOrDeleted }
+        guard babies.count > 1, let selectedBaby else {
+            return validEvents
+        }
+        return validEvents.filter { $0.baby?.id == selectedBaby.id }
     }
 
     private var babyBirthDate: Date? {
@@ -43,10 +90,50 @@ struct TrendsView: View {
         SleepPredictionEngine.predict(from: filteredEvents, birthDate: babyBirthDate)
     }
 
+    private var bottleSummary: VolumeTrendsSummary {
+        TrendsChartDataBuilder.buildBottle(from: filteredEvents, range: selectedRange)
+    }
+
+    private var pumpSummary: VolumeTrendsSummary {
+        TrendsChartDataBuilder.buildPump(from: filteredEvents, range: selectedRange)
+    }
+
+    private var diaperSummary: DiaperTrendsSummary {
+        TrendsChartDataBuilder.buildDiapers(from: filteredEvents, range: selectedRange)
+    }
+
+    private var feedRhythmMarkers: [FeedRhythmMarker] {
+        guard canShowFeedOverlay else { return [] }
+        return TrendsChartDataBuilder.buildFeedRhythmMarkers(
+            from: filteredEvents,
+            range: selectedRange,
+            includeBottle: isBottleEnabled,
+            includeNursing: isNursingEnabled
+        )
+    }
+
     private var selectedDailyTotal: DailySleepTotal? {
         guard let selectedDay else { return nil }
         let targetDay = Calendar.current.startOfDay(for: selectedDay)
         return summary.dailyTotals.first { Calendar.current.isDate($0.day, inSameDayAs: targetDay) }
+    }
+
+    private var selectedBottleTotal: DailyVolumeTotal? {
+        guard let selectedDay else { return nil }
+        let targetDay = Calendar.current.startOfDay(for: selectedDay)
+        return bottleSummary.dailyTotals.first { Calendar.current.isDate($0.day, inSameDayAs: targetDay) }
+    }
+
+    private var selectedPumpTotal: DailyVolumeTotal? {
+        guard let selectedDay else { return nil }
+        let targetDay = Calendar.current.startOfDay(for: selectedDay)
+        return pumpSummary.dailyTotals.first { Calendar.current.isDate($0.day, inSameDayAs: targetDay) }
+    }
+
+    private var selectedDiaperTotal: DailyDiaperTotal? {
+        guard let selectedDay else { return nil }
+        let targetDay = Calendar.current.startOfDay(for: selectedDay)
+        return diaperSummary.dailyTotals.first { Calendar.current.isDate($0.day, inSameDayAs: targetDay) }
     }
 
     var body: some View {
@@ -56,14 +143,27 @@ struct TrendsView: View {
                     babyPickerStrip
                 }
 
+                if availableTabs.count > 1 {
+                    categoryTabStrip
+                }
+
                 periodPicker
 
-                if summary.hasAnyData {
-                    averagesCard
-                    dailyTotalsChartCard
-                    rhythmChartCard
-                } else {
-                    emptyStateCard
+                switch activeTab {
+                case .sleep:
+                    if summary.hasAnyData {
+                        averagesCard
+                        dailyTotalsChartCard
+                        rhythmChartCard
+                    } else {
+                        emptyStateCard
+                    }
+
+                case .volume:
+                    volumeTabContent
+
+                case .diapers:
+                    diapersTabContent
                 }
             }
             .padding(.horizontal, 16)
@@ -74,11 +174,110 @@ struct TrendsView: View {
         .navigationTitle("Trends")
         .navigationBarTitleDisplayMode(.large)
         .toolbarColorScheme(.dark, for: .navigationBar)
+        .onAppear {
+            volumeUnit = BabyProfileStore.volumeUnit
+            if !availableTabs.contains(selectedTab) {
+                selectedTab = .sleep
+            }
+        }
         .onChange(of: selectedRange) { _, _ in
+            selectedDay = nil
+        }
+        .onChange(of: selectedTab) { _, _ in
             selectedDay = nil
         }
         .onChange(of: selectedBabyID) { _, _ in
             selectedDay = nil
+            if !availableTabs.contains(selectedTab) {
+                selectedTab = .sleep
+            }
+        }
+    }
+
+    // MARK: - Category Tabs
+
+    private var categoryTabStrip: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(availableTabs) { tab in
+                    let isSelected = activeTab == tab
+                    let accent = tabAccentColor(for: tab)
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.16)) {
+                            selectedTab = tab
+                        }
+                    } label: {
+                        HStack(spacing: 6) {
+                            tabIcon(for: tab, isSelected: isSelected, accent: accent)
+                            Text(tabLabel(for: tab))
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(isSelected ? SlumberTheme.background : SlumberTheme.textPrimary)
+                        }
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 8)
+                        .background(
+                            Capsule(style: .continuous)
+                                .fill(isSelected ? accent : SlumberTheme.cardBackground)
+                        )
+                        .overlay(
+                            Capsule(style: .continuous)
+                                .strokeBorder(isSelected ? Color.clear : SlumberTheme.cardBorder, lineWidth: 1)
+                        )
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+    }
+
+    private func tabLabel(for tab: TrendsTab) -> String {
+        switch tab {
+        case .sleep:
+            return "Sleep"
+        case .volume:
+            if isBottleEnabled && isPumpEnabled {
+                return "Feeding"
+            } else if isBottleEnabled {
+                return "Bottle"
+            } else {
+                return "Pumping"
+            }
+        case .diapers:
+            return "Diapers"
+        }
+    }
+
+    private func tabAccentColor(for tab: TrendsTab) -> Color {
+        switch tab {
+        case .sleep:
+            return SlumberTheme.amber
+        case .volume:
+            return isBottleEnabled ? QuickTrackerPalette.bottle : QuickTrackerPalette.pump
+        case .diapers:
+            return QuickTrackerPalette.wet
+        }
+    }
+
+    @ViewBuilder
+    private func tabIcon(for tab: TrendsTab, isSelected: Bool, accent: Color) -> some View {
+        let tint = isSelected ? SlumberTheme.background : accent
+        switch tab {
+        case .sleep:
+            Image(systemName: "moon.zzz.fill")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(tint)
+        case .volume:
+            if isBottleEnabled {
+                BabyBottleIconView(size: 13, color: tint)
+            } else {
+                Image(systemName: "waterbottle.fill")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(tint)
+            }
+        case .diapers:
+            Image(systemName: "drop.fill")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(tint)
         }
     }
 
@@ -126,10 +325,10 @@ struct TrendsView: View {
             }
         }
         .pickerStyle(.segmented)
-        .tint(SlumberTheme.amber)
+        .tint(tabAccentColor(for: activeTab))
     }
 
-    // MARK: - Averages Summary
+    // MARK: - Sleep Averages Summary
 
     private var averagesCard: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -165,6 +364,8 @@ struct TrendsView: View {
                 .font(.system(size: 24, weight: .bold, design: .rounded))
                 .monospacedDigit()
                 .foregroundStyle(SlumberTheme.textPrimary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
 
             Text(subtitle)
                 .font(.caption2)
@@ -277,27 +478,83 @@ struct TrendsView: View {
         }
     }
 
-    // MARK: - Chart B: 24-Hour Sleep Rhythm
+    // MARK: - Chart B: 24-Hour Sleep + Feed Rhythm
 
     private var rhythmChartCard: some View {
         let projectedBlocks = prediction?.projectedTodayBlocks ?? []
+        let activeFeedMarkers = (canShowFeedOverlay && showFeedOverlay) ? feedRhythmMarkers : []
+        let selectedDayFeedCount: Int? = selectedDay.map { day in
+            activeFeedMarkers.filter { Calendar.current.isDate($0.day, inSameDayAs: day) }.count
+        }
+        let showLegendRow = !projectedBlocks.isEmpty || (canShowFeedOverlay && showFeedOverlay)
 
-        return VStack(alignment: .leading, spacing: 14) {
-            HStack(alignment: .top) {
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .top, spacing: 10) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("24-Hour Sleep Rhythm")
+                    Text(canShowFeedOverlay ? "24-Hour Rhythm" : "24-Hour Sleep Rhythm")
                         .font(.headline.weight(.semibold))
                         .foregroundStyle(SlumberTheme.textPrimary)
 
-                    Text("Shows bedtimes, wake-ups, and wake windows across days")
-                        .font(.caption)
-                        .foregroundStyle(SlumberTheme.textSecondary)
+                    if let selectedDay, let feedCount = selectedDayFeedCount, canShowFeedOverlay && showFeedOverlay {
+                        Text("\(dayCalloutLabel(for: selectedDay)) · \(feedCount) \(feedCount == 1 ? "feed" : "feeds") logged")
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(QuickTrackerPalette.bottle)
+                    } else if canShowFeedOverlay && showFeedOverlay {
+                        Text("Sleep blocks with feed dots to spot longer stretches")
+                            .font(.caption)
+                            .foregroundStyle(SlumberTheme.textSecondary)
+                    } else {
+                        Text("Shows bedtimes, wake-ups, and wake windows across days")
+                            .font(.caption)
+                            .foregroundStyle(SlumberTheme.textSecondary)
+                    }
                 }
 
                 Spacer()
 
-                if !projectedBlocks.isEmpty {
-                    legendDot(color: SlumberTheme.amber.opacity(0.28), label: "Projected")
+                if canShowFeedOverlay {
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.16)) {
+                            showFeedOverlay.toggle()
+                        }
+                    } label: {
+                        HStack(spacing: 5) {
+                            Circle()
+                                .fill(isBottleEnabled ? QuickTrackerPalette.bottle : QuickTrackerPalette.nursing)
+                                .frame(width: 7, height: 7)
+                            Text("Feeds")
+                                .font(.caption2.weight(.semibold))
+                        }
+                        .foregroundStyle(showFeedOverlay ? SlumberTheme.textPrimary : SlumberTheme.textSecondary)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(
+                            Capsule(style: .continuous)
+                                .fill(showFeedOverlay ? SlumberTheme.elevatedControl : Color.clear)
+                        )
+                        .overlay(
+                            Capsule(style: .continuous)
+                                .strokeBorder(showFeedOverlay ? SlumberTheme.cardBorder : SlumberTheme.cardBorder.opacity(0.6), lineWidth: 1)
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(showFeedOverlay ? "Hide feed dots" : "Show feed dots")
+                }
+            }
+
+            if showLegendRow {
+                HStack(spacing: 12) {
+                    if canShowFeedOverlay && showFeedOverlay {
+                        if isBottleEnabled {
+                            legendDot(color: QuickTrackerPalette.bottle, label: "Bottle")
+                        }
+                        if isNursingEnabled {
+                            legendDot(color: QuickTrackerPalette.nursing, label: "Nursing")
+                        }
+                    }
+                    if !projectedBlocks.isEmpty {
+                        legendDot(color: SlumberTheme.amber.opacity(0.28), label: "Projected")
+                    }
                 }
             }
 
@@ -333,6 +590,23 @@ struct TrendsView: View {
                     .opacity(barOpacity(for: block.day))
                     .cornerRadius(3)
                 }
+
+                ForEach(activeFeedMarkers) { marker in
+                    PointMark(
+                        x: .value("Day", marker.day, unit: .day),
+                        y: .value("Feed Time", 24 - marker.hour)
+                    )
+                    .symbol {
+                        Circle()
+                            .fill(marker.kind == .bottle ? QuickTrackerPalette.bottle : QuickTrackerPalette.nursing)
+                            .frame(width: feedDotSize, height: feedDotSize)
+                            .overlay(
+                                Circle()
+                                    .strokeBorder(SlumberTheme.cardBackground, lineWidth: 1.2)
+                            )
+                    }
+                    .opacity(barOpacity(for: marker.day))
+                }
             }
             .chartYScale(domain: 0...24)
             .chartXSelection(value: $selectedDay)
@@ -367,17 +641,298 @@ struct TrendsView: View {
         .slumberCard()
     }
 
-    // MARK: - Empty State
+    // MARK: - Bottle & Pumping Volume Tab
+
+    @ViewBuilder
+    private var volumeTabContent: some View {
+        if isBottleEnabled {
+            if bottleSummary.hasAnyData {
+                volumeCard(
+                    title: "Daily Bottle",
+                    summary: bottleSummary,
+                    selectedTotal: selectedBottleTotal,
+                    accent: QuickTrackerPalette.bottle,
+                    singularUnit: "bottle",
+                    pluralUnit: "bottles",
+                    showSideSplit: false
+                )
+            } else {
+                trackerEmptyStateCard(
+                    icon: "drop.circle",
+                    accent: QuickTrackerPalette.bottle,
+                    title: "No bottle data in this range",
+                    message: "Log a few bottle feeds to see daily volume averages and trends."
+                )
+            }
+        }
+
+        if isPumpEnabled {
+            if pumpSummary.hasAnyData {
+                volumeCard(
+                    title: "Daily Pumping",
+                    summary: pumpSummary,
+                    selectedTotal: selectedPumpTotal,
+                    accent: QuickTrackerPalette.pump,
+                    singularUnit: "session",
+                    pluralUnit: "sessions",
+                    showSideSplit: true
+                )
+            } else {
+                trackerEmptyStateCard(
+                    icon: "waterbottle",
+                    accent: QuickTrackerPalette.pump,
+                    title: "No pumping data in this range",
+                    message: "Record pump volumes to see daily output totals and averages."
+                )
+            }
+        }
+    }
+
+    private func volumeCard(
+        title: String,
+        summary: VolumeTrendsSummary,
+        selectedTotal: DailyVolumeTotal?,
+        accent: Color,
+        singularUnit: String,
+        pluralUnit: String,
+        showSideSplit: Bool
+    ) -> some View {
+        let avgDailyDisplay = formatVolume(summary.averageDailyMl)
+        let avgPerSessionDisplay = formatVolume(summary.averagePerSessionMl)
+        let sessionsPerDay = formatDecimal(summary.averageSessionsPerDay)
+        let secondarySubtitle: String = {
+            if showSideSplit && (summary.averageLeftMl > 0 || summary.averageRightMl > 0) {
+                return "L \(formatVolumeValue(summary.averageLeftMl)) · R \(formatVolumeValue(summary.averageRightMl)) \(volumeUnit.label)"
+            }
+            return "\(summary.daysWithData) active \(summary.daysWithData == 1 ? "day" : "days")"
+        }()
+
+        return VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title)
+                    .font(.headline.weight(.semibold))
+                    .foregroundStyle(SlumberTheme.textPrimary)
+
+                if let selected = selectedTotal {
+                    let countLabel = selected.sessionCount == 1 ? singularUnit : pluralUnit
+                    Text("\(dayCalloutLabel(for: selected.day)) · \(volumeUnit.format(ml: selected.totalMl)) (\(selected.sessionCount) \(countLabel))")
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(accent)
+                } else {
+                    Text("Avg \(avgDailyDisplay) / day · Tap a bar to inspect")
+                        .font(.caption)
+                        .foregroundStyle(SlumberTheme.textSecondary)
+                }
+            }
+
+            HStack(spacing: 10) {
+                statTile(
+                    title: "Daily Avg",
+                    value: avgDailyDisplay,
+                    subtitle: "\(sessionsPerDay) \(pluralUnit) / day"
+                )
+
+                statTile(
+                    title: "Per \(singularUnit.capitalized)",
+                    value: avgPerSessionDisplay,
+                    subtitle: secondarySubtitle
+                )
+            }
+
+            Chart {
+                ForEach(summary.dailyTotals) { total in
+                    BarMark(
+                        x: .value("Day", total.day, unit: .day),
+                        y: .value("Volume", volumeUnit.chartValue(fromMl: Double(total.totalMl)))
+                    )
+                    .foregroundStyle(accent)
+                    .opacity(barOpacity(for: total.day))
+                    .cornerRadius(4)
+                }
+
+                if summary.averageDailyMl > 0 {
+                    RuleMark(y: .value("Average", volumeUnit.chartValue(fromMl: summary.averageDailyMl)))
+                        .lineStyle(StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
+                        .foregroundStyle(SlumberTheme.textSecondary.opacity(0.75))
+                }
+            }
+            .chartXSelection(value: $selectedDay)
+            .chartXAxis {
+                AxisMarks(values: .stride(by: .day, count: xAxisStride)) { value in
+                    if let date = value.as(Date.self) {
+                        AxisValueLabel {
+                            Text(xAxisLabel(for: date))
+                                .font(.caption2)
+                                .foregroundStyle(SlumberTheme.textSecondary)
+                        }
+                    }
+                }
+            }
+            .chartYAxis {
+                AxisMarks(position: .leading, values: .automatic(desiredCount: 4)) { value in
+                    AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5))
+                        .foregroundStyle(SlumberTheme.cardBorder)
+                    if let rawValue = value.as(Double.self) {
+                        AxisValueLabel {
+                            Text(volumeAxisLabel(rawValue))
+                                .font(.caption2)
+                                .monospacedDigit()
+                                .foregroundStyle(SlumberTheme.textSecondary)
+                        }
+                    }
+                }
+            }
+            .frame(height: 200)
+        }
+        .padding(18)
+        .slumberCard()
+    }
+
+    // MARK: - Diapers Tab
+
+    @ViewBuilder
+    private var diapersTabContent: some View {
+        if diaperSummary.hasAnyData {
+            diaperAveragesCard
+            dailyDiapersChartCard
+        } else {
+            trackerEmptyStateCard(
+                icon: "drop.fill",
+                accent: QuickTrackerPalette.wet,
+                title: "No diaper data in this range",
+                message: "Log diaper changes to track daily totals and wet-diaper averages."
+            )
+        }
+    }
+
+    private var diaperAveragesCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("\(selectedRange.label) Overview")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(SlumberTheme.textSecondary)
+
+            HStack(spacing: 10) {
+                statTile(
+                    title: "Daily Avg",
+                    value: formatDecimal(diaperSummary.averageDailyTotal),
+                    subtitle: "\(formatDecimal(diaperSummary.averageDailyWet)) wet · \(formatDecimal(diaperSummary.averageDailyDirty)) dirty"
+                )
+
+                statTile(
+                    title: "Wet / Day",
+                    value: formatDecimal(diaperSummary.averageDailyWet),
+                    subtitle: "\(diaperSummary.todayWetCount) wet today · \(diaperSummary.daysWithData) active \(diaperSummary.daysWithData == 1 ? "day" : "days")"
+                )
+            }
+        }
+        .padding(18)
+        .slumberCard()
+    }
+
+    private var dailyDiapersChartCard: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Daily Diapers")
+                        .font(.headline.weight(.semibold))
+                        .foregroundStyle(SlumberTheme.textPrimary)
+
+                    if let selected = selectedDiaperTotal {
+                        let diaperLabel = selected.totalCount == 1 ? "diaper" : "diapers"
+                        Text("\(dayCalloutLabel(for: selected.day)) · \(selected.totalCount) \(diaperLabel) (\(selected.totalWetCount) wet · \(selected.totalDirtyCount) dirty)")
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(QuickTrackerPalette.wet)
+                    } else {
+                        Text("Avg \(formatDecimal(diaperSummary.averageDailyTotal)) / day · Tap a bar to inspect")
+                            .font(.caption)
+                            .foregroundStyle(SlumberTheme.textSecondary)
+                    }
+                }
+
+                Spacer()
+
+                HStack(spacing: 8) {
+                    legendDot(color: QuickTrackerPalette.wet, label: "Wet")
+                    legendDot(color: QuickTrackerPalette.success, label: "Both")
+                    legendDot(color: QuickTrackerPalette.dirty, label: "Dirty")
+                }
+            }
+
+            Chart {
+                ForEach(diaperSummary.dailySegments) { segment in
+                    BarMark(
+                        x: .value("Day", segment.day, unit: .day),
+                        y: .value("Count", segment.count)
+                    )
+                    .foregroundStyle(by: .value("Kind", segment.category))
+                    .opacity(barOpacity(for: segment.day))
+                    .cornerRadius(4)
+                }
+
+                if diaperSummary.averageDailyTotal > 0 {
+                    RuleMark(y: .value("Average", diaperSummary.averageDailyTotal))
+                        .lineStyle(StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
+                        .foregroundStyle(SlumberTheme.textSecondary.opacity(0.75))
+                }
+            }
+            .chartForegroundStyleScale([
+                DiaperChartCategory.wet: QuickTrackerPalette.wet,
+                DiaperChartCategory.both: QuickTrackerPalette.success,
+                DiaperChartCategory.dirty: QuickTrackerPalette.dirty,
+            ])
+            .chartLegend(.hidden)
+            .chartXSelection(value: $selectedDay)
+            .chartXAxis {
+                AxisMarks(values: .stride(by: .day, count: xAxisStride)) { value in
+                    if let date = value.as(Date.self) {
+                        AxisValueLabel {
+                            Text(xAxisLabel(for: date))
+                                .font(.caption2)
+                                .foregroundStyle(SlumberTheme.textSecondary)
+                        }
+                    }
+                }
+            }
+            .chartYAxis {
+                AxisMarks(position: .leading, values: .automatic(desiredCount: 4)) { value in
+                    AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5))
+                        .foregroundStyle(SlumberTheme.cardBorder)
+                    if let count = value.as(Int.self) {
+                        AxisValueLabel {
+                            Text("\(count)")
+                                .font(.caption2)
+                                .monospacedDigit()
+                                .foregroundStyle(SlumberTheme.textSecondary)
+                        }
+                    }
+                }
+            }
+            .frame(height: 200)
+        }
+        .padding(18)
+        .slumberCard()
+    }
+
+    // MARK: - Empty States
 
     private var emptyStateCard: some View {
+        trackerEmptyStateCard(
+            icon: "chart.bar.xaxis",
+            accent: SlumberTheme.amber,
+            title: "No sleep data in this range",
+            message: "Track a few sleep sessions to see daily totals and your 24-hour rhythm."
+        )
+    }
+
+    private func trackerEmptyStateCard(icon: String, accent: Color, title: String, message: String) -> some View {
         VStack(spacing: 10) {
-            Image(systemName: "chart.bar.xaxis")
+            Image(systemName: icon)
                 .font(.title)
-                .foregroundStyle(SlumberTheme.amber.opacity(0.6))
-            Text("No sleep data in this range")
+                .foregroundStyle(accent.opacity(0.6))
+            Text(title)
                 .font(.headline)
                 .foregroundStyle(SlumberTheme.textPrimary)
-            Text("Track a few sleep sessions to see daily totals and your 24-hour rhythm.")
+            Text(message)
                 .font(.subheadline)
                 .foregroundStyle(SlumberTheme.textSecondary)
                 .multilineTextAlignment(.center)
@@ -398,9 +953,17 @@ struct TrendsView: View {
         }
     }
 
+    private var feedDotSize: CGFloat {
+        switch selectedRange {
+        case .sevenDays: 7
+        case .fourteenDays: 6
+        case .thirtyDays: 5
+        }
+    }
+
     private func barOpacity(for day: Date) -> Double {
-        guard let selected = selectedDailyTotal?.day else { return 1.0 }
-        return Calendar.current.isDate(day, inSameDayAs: selected) ? 1.0 : 0.35
+        guard let selectedDay else { return 1.0 }
+        return Calendar.current.isDate(day, inSameDayAs: selectedDay) ? 1.0 : 0.35
     }
 
     private func xAxisLabel(for date: Date) -> String {
@@ -433,6 +996,27 @@ struct TrendsView: View {
 
     private func formatHours(_ hours: Double) -> String {
         SleepFormatting.formatDuration(hours * 3600)
+    }
+
+    private func formatVolume(_ ml: Double) -> String {
+        volumeUnit.format(ml: Int(ml.rounded()))
+    }
+
+    private func formatVolumeValue(_ ml: Double) -> String {
+        volumeUnit.formatValue(ml: Int(ml.rounded()))
+    }
+
+    private func volumeAxisLabel(_ value: Double) -> String {
+        let rounded = Int(value.rounded())
+        return "\(rounded) \(volumeUnit.label)"
+    }
+
+    private func formatDecimal(_ value: Double) -> String {
+        let rounded = (value * 10).rounded() / 10
+        if rounded.truncatingRemainder(dividingBy: 1) == 0 {
+            return "\(Int(rounded))"
+        }
+        return String(format: "%.1f", rounded)
     }
 }
 

@@ -106,6 +106,17 @@ enum VolumeUnit: String, CaseIterable, Codable, Identifiable, Sendable {
         "\(formatValue(ml: ml)) \(label)"
     }
 
+    /// Converts a milliliter quantity to a numeric value in this unit for chart axes.
+    func chartValue(fromMl ml: Double) -> Double {
+        let clamped = max(0, ml)
+        switch self {
+        case .ml:
+            return clamped
+        case .oz:
+            return clamped / Self.mlPerOz
+        }
+    }
+
     /// Formats a milliliter value without unit (e.g. `"60"` or `"2.5"`).
     func formatValue(ml: Int) -> String {
         let clamped = max(0, ml)
