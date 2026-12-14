@@ -1,9 +1,12 @@
 import SwiftData
 import SwiftUI
+import UIKit
+import UserNotifications
 import WidgetKit
 
 struct ContentView: View {
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.openURL) private var openURL
 
     @Query(sort: [
         SortDescriptor(\Baby.sortOrder, order: .forward),
@@ -27,6 +30,8 @@ struct ContentView: View {
     @State private var volumeUnit: VolumeUnit = BabyProfileStore.volumeUnit
     @State private var errorMessage: String?
     @State private var lastRefreshDate = Date()
+    @State private var notificationSettingsRevision = 0
+    @State private var showNotificationDeniedAlert = false
     private let cloudSync = CloudKitSyncManager.shared
 
     private enum HistoryFilter: String, CaseIterable, Identifiable {
@@ -212,6 +217,10 @@ struct ContentView: View {
                         onSkipPumpVolume: {
                             skipPendingPumpVolume(for: baby)
                         },
+                        isSleepAlertEnabled: isSleepAlertEnabled(for: baby),
+                        onToggleSleepAlert: {
+                            toggleSleepWindowAlert(for: baby)
+                        },
                         onOpenProfile: {
                             profileSheetBabyID = baby.id
                             showBabyProfile = true
@@ -304,9 +313,22 @@ struct ContentView: View {
             } message: {
                 Text(cloudSync.shareErrorMessage ?? cloudSync.shareStatusBannerMessage ?? "")
             }
+            .alert("Notifications Disabled", isPresented: $showNotificationDeniedAlert) {
+                Button("Open Settings") {
+                    if let url = URL(string: UIApplication.openSettingsURLString) {
+                        openURL(url)
+                    }
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("Enable notifications for Slumber in iOS Settings to get a quiet alert when a sleep window opens.")
+            }
             .task {
                 _ = try? TrackingManager.shared.fetchBabies()
                 applyPendingPumpVolumes()
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .slumberNotificationSettingsDidChange)) { _ in
+                notificationSettingsRevision += 1
             }
             .onReceive(NotificationCenter.default.publisher(for: .slumberPendingPumpVolumeDidChange)) { _ in
                 Task {
@@ -321,6 +343,7 @@ struct ContentView: View {
                         await refreshExternalChanges()
                         applyPendingPumpVolumes()
                         cloudSync.handleSceneDidBecomeActive()
+                        await SleepNotificationManager.shared.rescheduleAll()
                     }
                 }
             }
@@ -373,6 +396,39 @@ struct ContentView: View {
 
     // MARK: - Single Baby Prediction Card
 
+    private func isSleepAlertEnabled(for baby: Baby) -> Bool {
+        _ = notificationSettingsRevision
+        return SleepNotificationManager.shared.isEnabled(for: baby.id)
+    }
+
+    private func toggleSleepWindowAlert(for baby: Baby) {
+        let babyID = baby.id
+        if SleepNotificationManager.shared.isEnabled(for: babyID) {
+            SleepNotificationManager.shared.setEnabled(false, for: babyID)
+            SleepNotificationManager.shared.cancelNotifications(for: babyID)
+            return
+        }
+
+        Task {
+            let status = await SleepNotificationManager.shared.authorizationStatus()
+            switch status {
+            case .authorized, .provisional, .ephemeral:
+                SleepNotificationManager.shared.setEnabled(true, for: babyID)
+                await SleepNotificationManager.shared.reschedule(forBabyID: babyID)
+            case .notDetermined:
+                let granted = await SleepNotificationManager.shared.requestAuthorization()
+                if granted {
+                    SleepNotificationManager.shared.setEnabled(true, for: babyID)
+                    await SleepNotificationManager.shared.reschedule(forBabyID: babyID)
+                }
+            case .denied:
+                showNotificationDeniedAlert = true
+            @unknown default:
+                break
+            }
+        }
+    }
+
     private func singleBabyPredictionCard(for baby: Baby) -> some View {
         let accent = baby.accentColor
         return TimelineView(.periodic(from: .now, by: 60)) { context in
@@ -381,7 +437,7 @@ struct ContentView: View {
                 birthDate: baby.birthDate,
                 referenceDate: context.date
             ) {
-                populatedPredictionCard(prediction, accent: accent, referenceDate: context.date)
+                populatedPredictionCard(prediction, baby: baby, accent: accent, referenceDate: context.date)
             } else {
                 emptyPredictionCard(for: baby)
             }
@@ -390,10 +446,12 @@ struct ContentView: View {
 
     private func populatedPredictionCard(
         _ prediction: SleepPrediction,
+        baby: Baby,
         accent: BabyColor,
         referenceDate: Date
     ) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
+        let alertEnabled = isSleepAlertEnabled(for: baby)
+        return VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 8) {
                 Image(systemName: "sparkles")
                     .font(.subheadline.weight(.semibold))
@@ -404,6 +462,23 @@ struct ContentView: View {
                     .foregroundStyle(SlumberTheme.textSecondary)
 
                 Spacer()
+
+                Button {
+                    toggleSleepWindowAlert(for: baby)
+                } label: {
+                    Image(systemName: alertEnabled ? "bell.fill" : "bell")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(alertEnabled ? accent.color : SlumberTheme.textSecondary)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(
+                            Capsule(style: .continuous)
+                                .fill(alertEnabled ? accent.tint : SlumberTheme.elevatedControl)
+                        )
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(alertEnabled ? "Sleep window alert on" : "Enable sleep window alert")
+                .accessibilityHint("Toggles a silent notification when the sleep window opens.")
 
                 Text(prediction.source.badgeLabel)
                     .font(.caption2.weight(.semibold))
@@ -1125,6 +1200,8 @@ private struct BabyHeroCard: View {
     let onTogglePump: () -> Void
     let onSavePumpVolume: () -> Void
     let onSkipPumpVolume: () -> Void
+    let isSleepAlertEnabled: Bool
+    let onToggleSleepAlert: () -> Void
     let onOpenProfile: () -> Void
 
     @State private var flashedDiaperKind: DiaperKind?
@@ -1354,7 +1431,15 @@ private struct BabyHeroCard: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.85)
 
-                    Spacer(minLength: 0)
+                    Spacer(minLength: 4)
+
+                    Button(action: onToggleSleepAlert) {
+                        Image(systemName: isSleepAlertEnabled ? "bell.fill" : "bell")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(isSleepAlertEnabled ? accent.color : SlumberTheme.textSecondary)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(isSleepAlertEnabled ? "Sleep window alert on" : "Enable sleep window alert")
                 }
                 .padding(.horizontal, 10)
                 .padding(.vertical, 7)

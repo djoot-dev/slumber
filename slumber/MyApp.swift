@@ -18,6 +18,7 @@ struct MyApp: App {
                     .modelContainer(SharedModelContainer.shared.container)
                     .task {
                         CloudKitSyncManager.shared.start()
+                        await SleepNotificationManager.shared.rescheduleAll()
                     }
             }
             #else
@@ -26,6 +27,7 @@ struct MyApp: App {
                 .modelContainer(SharedModelContainer.shared.container)
                 .task {
                     CloudKitSyncManager.shared.start()
+                    await SleepNotificationManager.shared.rescheduleAll()
                 }
             #endif
         }

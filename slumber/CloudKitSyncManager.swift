@@ -848,6 +848,10 @@ final class CloudKitSyncManager {
     private func reloadSystemExtensions() {
         WidgetCenter.shared.reloadAllTimelines()
         ControlCenter.shared.reloadAllControls()
+        let context = modelContext
+        Task {
+            await SleepNotificationManager.shared.rescheduleAll(in: context)
+        }
     }
 }
 

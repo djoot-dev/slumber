@@ -1,10 +1,14 @@
 import SwiftData
 import SwiftUI
+import UIKit
+import UserNotifications
 import WidgetKit
 
 /// Sheet for editing baby profiles (name, accent color, birth date) and adding additional babies.
 struct BabyProfileSheet: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
+    @Environment(\.scenePhase) private var scenePhase
 
     @Query(sort: [
         SortDescriptor(\Baby.sortOrder, order: .forward),
@@ -26,6 +30,9 @@ struct BabyProfileSheet: View {
     @State private var trackNursing = false
     @State private var trackBottle = false
     @State private var volumeUnit: VolumeUnit = BabyProfileStore.volumeUnit
+    @State private var notifySleepWindow = false
+    @State private var notifySleepWindowSound = false
+    @State private var notificationAuthStatus: UNAuthorizationStatus = .notDetermined
 
     @State private var showDeleteConfirmation = false
     @State private var errorMessage: String?
@@ -63,6 +70,7 @@ struct BabyProfileSheet: View {
                     previewBanner
                     nameAndColorCard
                     birthDateCard
+                    sleepNotificationsCard
                     quickTrackersCard
 
                     if !isAddingNew, let baby = selectedBaby {
@@ -156,6 +164,16 @@ struct BabyProfileSheet: View {
                 let initial = babies.first(where: { $0.id == initialBabyID }) ?? babies.first
                 if let initial {
                     selectBaby(initial)
+                }
+            }
+            .task {
+                notificationAuthStatus = await SleepNotificationManager.shared.authorizationStatus()
+            }
+            .onChange(of: scenePhase) { _, newPhase in
+                if newPhase == .active {
+                    Task {
+                        notificationAuthStatus = await SleepNotificationManager.shared.authorizationStatus()
+                    }
                 }
             }
         }
@@ -650,6 +668,145 @@ struct BabyProfileSheet: View {
         )
     }
 
+    // MARK: - Sleep Window Notifications Card
+
+    private var sleepNotificationsCard: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 12) {
+                ZStack {
+                    Circle()
+                        .fill(selectedColor.tint)
+                        .frame(width: 34, height: 34)
+                    Image(systemName: notifySleepWindow ? "bell.fill" : "bell")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(selectedColor.color)
+                }
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Sleep Window Alert")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(SlumberTheme.textPrimary)
+                    Text("Quiet heads-up on this device when a nap or bedtime window opens")
+                        .font(.caption)
+                        .foregroundStyle(SlumberTheme.textSecondary)
+                }
+
+                Spacer()
+
+                Toggle(
+                    "",
+                    isOn: Binding(
+                        get: { notifySleepWindow },
+                        set: { newValue in
+                            handleSleepAlertToggle(newValue)
+                        }
+                    )
+                )
+                .labelsHidden()
+                .tint(selectedColor.color)
+            }
+
+            if notifySleepWindow {
+                Rectangle()
+                    .fill(SlumberTheme.cardBorder)
+                    .frame(height: 1)
+
+                HStack(spacing: 12) {
+                    ZStack {
+                        Circle()
+                            .fill(SlumberTheme.elevatedControl)
+                            .frame(width: 34, height: 34)
+                        Image(systemName: notifySleepWindowSound ? "speaker.wave.2.fill" : "speaker.slash.fill")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(notifySleepWindowSound ? selectedColor.color : SlumberTheme.textSecondary)
+                    }
+
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Play Sound")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(SlumberTheme.textPrimary)
+                        Text("Off by default for a silent banner")
+                            .font(.caption)
+                            .foregroundStyle(SlumberTheme.textSecondary)
+                    }
+
+                    Spacer()
+
+                    Toggle("", isOn: $notifySleepWindowSound)
+                        .labelsHidden()
+                        .tint(selectedColor.color)
+                }
+            }
+
+            if notificationAuthStatus == .denied {
+                Rectangle()
+                    .fill(SlumberTheme.cardBorder)
+                    .frame(height: 1)
+
+                HStack(spacing: 10) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(SlumberTheme.amber)
+
+                    Text("Notifications are disabled in iOS Settings.")
+                        .font(.caption)
+                        .foregroundStyle(SlumberTheme.textSecondary)
+
+                    Spacer(minLength: 6)
+
+                    Button("Settings") {
+                        if let url = URL(string: UIApplication.openSettingsURLString) {
+                            openURL(url)
+                        }
+                    }
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(SlumberTheme.background)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background(
+                        Capsule(style: .continuous)
+                            .fill(selectedColor.color)
+                    )
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+        .padding(18)
+        .background(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .fill(SlumberTheme.cardBackground)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .strokeBorder(SlumberTheme.cardBorder, lineWidth: 1)
+        )
+    }
+
+    private func handleSleepAlertToggle(_ isOn: Bool) {
+        guard isOn else {
+            notifySleepWindow = false
+            return
+        }
+
+        Task {
+            let status = await SleepNotificationManager.shared.authorizationStatus()
+            notificationAuthStatus = status
+
+            switch status {
+            case .authorized, .provisional, .ephemeral:
+                notifySleepWindow = true
+            case .notDetermined:
+                let granted = await SleepNotificationManager.shared.requestAuthorization()
+                notificationAuthStatus = await SleepNotificationManager.shared.authorizationStatus()
+                notifySleepWindow = granted
+            case .denied:
+                notifySleepWindow = false
+            @unknown default:
+                notifySleepWindow = false
+            }
+        }
+    }
+
     // MARK: - Actions
 
     private var addAnotherBabyButton: some View {
@@ -710,6 +867,8 @@ struct BabyProfileSheet: View {
         trackNursing = baby.trackNursing
         trackBottle = baby.trackBottle
         volumeUnit = BabyProfileStore.volumeUnit
+        notifySleepWindow = SleepNotificationManager.shared.isEnabled(for: baby.id)
+        notifySleepWindowSound = SleepNotificationManager.shared.playsSound(for: baby.id)
         if let birthDate = baby.birthDate {
             hasBirthDate = true
             selectedBirthDate = birthDate
@@ -728,6 +887,8 @@ struct BabyProfileSheet: View {
         trackPumping = false
         trackNursing = false
         trackBottle = false
+        notifySleepWindow = false
+        notifySleepWindowSound = false
         hasBirthDate = false
         selectedBirthDate = Calendar.current.date(byAdding: .month, value: -3, to: .now) ?? .now
     }
@@ -737,7 +898,7 @@ struct BabyProfileSheet: View {
         do {
             BabyProfileStore.volumeUnit = volumeUnit
             if isAddingNew {
-                _ = try TrackingManager.shared.addBaby(
+                let newBaby = try TrackingManager.shared.addBaby(
                     name: nameInput,
                     birthDate: birthDateToSave,
                     color: selectedColor,
@@ -746,6 +907,12 @@ struct BabyProfileSheet: View {
                     trackNursing: trackNursing,
                     trackBottle: trackBottle
                 )
+                SleepNotificationManager.shared.setEnabled(notifySleepWindow, for: newBaby.id)
+                SleepNotificationManager.shared.setPlaysSound(notifySleepWindowSound, for: newBaby.id)
+                let newBabyID = newBaby.id
+                Task {
+                    await SleepNotificationManager.shared.reschedule(forBabyID: newBabyID)
+                }
             } else if let baby = selectedBaby {
                 try TrackingManager.shared.updateBaby(
                     baby,
@@ -757,6 +924,12 @@ struct BabyProfileSheet: View {
                     trackNursing: trackNursing,
                     trackBottle: trackBottle
                 )
+                SleepNotificationManager.shared.setEnabled(notifySleepWindow, for: baby.id)
+                SleepNotificationManager.shared.setPlaysSound(notifySleepWindowSound, for: baby.id)
+                let updatedBabyID = baby.id
+                Task {
+                    await SleepNotificationManager.shared.reschedule(forBabyID: updatedBabyID)
+                }
                 if baby.id == babies.first?.id {
                     BabyProfileStore.birthDate = birthDateToSave
                 }
@@ -787,6 +960,12 @@ struct BabyProfileSheet: View {
                 trackNursing: trackNursing,
                 trackBottle: trackBottle
             )
+            SleepNotificationManager.shared.setEnabled(notifySleepWindow, for: baby.id)
+            SleepNotificationManager.shared.setPlaysSound(notifySleepWindowSound, for: baby.id)
+            let updatedBabyID = baby.id
+            Task {
+                await SleepNotificationManager.shared.reschedule(forBabyID: updatedBabyID)
+            }
             let (share, container) = try await CloudKitSyncManager.shared.prepareShare(for: baby)
             activeShareSession = ActiveCloudShareSession(share: share, container: container, baby: baby)
         } catch {

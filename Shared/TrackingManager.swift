@@ -202,6 +202,11 @@ final class TrackingManager {
         baby.needsCloudSync = true
         try modelContext.save()
         NotificationCenter.default.post(name: .slumberLocalDataDidChange, object: nil)
+        let updatedBabyID = baby.id
+        let context = modelContext
+        Task {
+            await SleepNotificationManager.shared.reschedule(forBabyID: updatedBabyID, in: context)
+        }
     }
 
     /// Deletes a `Baby` and its associated events, ending any active Live Activities for that baby.
@@ -225,6 +230,7 @@ final class TrackingManager {
         modelContext.delete(baby)
         try modelContext.save()
         NotificationCenter.default.post(name: .slumberLocalDataDidChange, object: nil)
+        SleepNotificationManager.shared.clearPreferences(for: babyID)
 
         for activity in Activity<SleepActivityAttributes>.activities {
             if activity.attributes.babyID == babyID || eventIDs.contains(activity.attributes.eventID) {
@@ -262,6 +268,7 @@ final class TrackingManager {
             NotificationCenter.default.post(name: .slumberLocalDataDidChange, object: nil)
             if type == .sleep {
                 await endSleepLiveActivities(matching: activeEvent.id, babyID: targetBaby.id)
+                await SleepNotificationManager.shared.reschedule(for: targetBaby, in: modelContext)
             } else if type == .pump {
                 await endPumpLiveActivities(matching: activeEvent.id, babyID: targetBaby.id)
             }
@@ -280,6 +287,7 @@ final class TrackingManager {
         NotificationCenter.default.post(name: .slumberLocalDataDidChange, object: nil)
         if type == .sleep {
             await startSleepLiveActivity(for: newEvent, baby: targetBaby)
+            await SleepNotificationManager.shared.reschedule(for: targetBaby, in: modelContext)
         } else if type == .pump {
             await startPumpLiveActivity(for: newEvent, baby: targetBaby)
         }
@@ -449,6 +457,9 @@ final class TrackingManager {
             } else {
                 await updateSleepLiveActivities(for: event)
             }
+            if let baby = event.baby {
+                await SleepNotificationManager.shared.reschedule(for: baby, in: modelContext)
+            }
         } else if event.type == .pump {
             if endTime != nil {
                 await endPumpLiveActivities(matching: event.id, babyID: event.baby?.id)
@@ -482,6 +493,9 @@ final class TrackingManager {
 
         if eventType == .sleep {
             await endSleepLiveActivities(matching: deletedEventID, babyID: babyID)
+            if let babyID {
+                await SleepNotificationManager.shared.reschedule(forBabyID: babyID, in: modelContext)
+            }
         } else if eventType == .pump {
             await endPumpLiveActivities(matching: deletedEventID, babyID: babyID)
         }
