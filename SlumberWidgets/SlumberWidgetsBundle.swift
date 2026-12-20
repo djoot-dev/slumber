@@ -16,6 +16,5 @@ struct SlumberWidgetsBundle: WidgetBundle {
         SleepLiveActivity()
         PumpLiveActivity()
         SleepControlWidget()
-        PauseSleepControlWidget()
     }
 }

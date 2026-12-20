@@ -144,11 +144,7 @@ struct SleepTrackerWidgetEntryView: View {
                 sleepTimerText(for: snapshot)
                     .font(.system(size: 26, weight: .semibold, design: .rounded))
                     .monospacedDigit()
-                    .foregroundStyle(
-                        snapshot.isPaused
-                            ? accent.color.opacity(0.7)
-                            : accent.color
-                    )
+                    .foregroundStyle(accent.color)
                     .minimumScaleFactor(0.75)
                     .lineLimit(1)
             } else {
@@ -161,14 +157,7 @@ struct SleepTrackerWidgetEntryView: View {
 
             Spacer(minLength: 0)
 
-            if snapshot.isSleeping {
-                HStack(spacing: 6) {
-                    pauseResumeIconButton(for: snapshot)
-                    toggleButton(for: snapshot, compact: false)
-                }
-            } else {
-                toggleButton(for: snapshot, compact: false)
-            }
+            toggleButton(for: snapshot, compact: false)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .padding(2)
@@ -188,11 +177,7 @@ struct SleepTrackerWidgetEntryView: View {
                     sleepTimerText(for: snapshot)
                         .font(.system(size: 32, weight: .semibold, design: .rounded))
                         .monospacedDigit()
-                        .foregroundStyle(
-                            snapshot.isPaused
-                                ? accent.color.opacity(0.7)
-                                : accent.color
-                        )
+                        .foregroundStyle(accent.color)
                         .minimumScaleFactor(0.75)
                         .lineLimit(1)
 
@@ -227,16 +212,8 @@ struct SleepTrackerWidgetEntryView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
-            if snapshot.isSleeping {
-                VStack(spacing: 8) {
-                    pauseResumeButton(for: snapshot)
-                    toggleButton(for: snapshot, compact: false)
-                }
+            toggleButton(for: snapshot, compact: false)
                 .frame(width: 124)
-            } else {
-                toggleButton(for: snapshot, compact: false)
-                    .frame(width: 124)
-            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding(2)
@@ -272,7 +249,7 @@ struct SleepTrackerWidgetEntryView: View {
                         sleepTimerText(for: snapshot)
                             .font(.system(size: 22, weight: .bold, design: .rounded))
                             .monospacedDigit()
-                            .foregroundStyle(snapshot.isPaused ? accent.color.opacity(0.7) : accent.color)
+                            .foregroundStyle(accent.color)
                             .minimumScaleFactor(0.75)
                             .lineLimit(1)
                     } else {
@@ -321,7 +298,7 @@ struct SleepTrackerWidgetEntryView: View {
                         sleepTimerText(for: snapshot)
                             .font(.system(size: 30, weight: .bold, design: .rounded))
                             .monospacedDigit()
-                            .foregroundStyle(snapshot.isPaused ? accent.color.opacity(0.7) : accent.color)
+                            .foregroundStyle(accent.color)
                             .minimumScaleFactor(0.75)
                             .lineLimit(1)
 
@@ -354,16 +331,8 @@ struct SleepTrackerWidgetEntryView: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
 
-                if snapshot.isSleeping {
-                    VStack(spacing: 6) {
-                        pauseResumeButton(for: snapshot, compact: true)
-                        toggleButton(for: snapshot, compact: true)
-                    }
-                    .frame(width: 108)
-                } else {
-                    toggleButton(for: snapshot, compact: false)
-                        .frame(width: 120)
-                }
+                toggleButton(for: snapshot, compact: false)
+                    .frame(width: 120)
             }
 
             Rectangle()
@@ -483,7 +452,7 @@ struct SleepTrackerWidgetEntryView: View {
                                 sleepTimerText(for: snapshot)
                                     .font(.system(size: 24, weight: .bold, design: .rounded))
                                     .monospacedDigit()
-                                    .foregroundStyle(snapshot.isPaused ? accent.color.opacity(0.7) : accent.color)
+                                    .foregroundStyle(accent.color)
                                     .lineLimit(1)
                             } else {
                                 Text(awakeSummaryText(for: snapshot))
@@ -494,13 +463,8 @@ struct SleepTrackerWidgetEntryView: View {
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
 
-                        HStack(spacing: 6) {
-                            if snapshot.isSleeping {
-                                pauseResumeIconButton(for: snapshot)
-                            }
-                            toggleButton(for: snapshot, compact: true)
-                                .frame(width: 78)
-                        }
+                        toggleButton(for: snapshot, compact: true)
+                            .frame(width: 78)
                     }
 
                     Spacer(minLength: 0)
@@ -572,21 +536,18 @@ struct SleepTrackerWidgetEntryView: View {
 
     @ViewBuilder
     private func sleepTimerText(for snapshot: BabySleepSnapshot) -> some View {
-        if snapshot.isPaused, let seconds = snapshot.pausedElapsedSeconds {
-            Text(Self.formatTimer(seconds: seconds))
-        } else if let timerStart = snapshot.effectiveTimerStartDate ?? snapshot.activeSleepStart {
+        if let timerStart = snapshot.effectiveTimerStartDate ?? snapshot.activeSleepStart {
             Text(timerStart, style: .timer)
         }
     }
 
     private func statusSymbol(for snapshot: BabySleepSnapshot) -> String {
-        guard snapshot.isSleeping else { return "sun.horizon.fill" }
-        return snapshot.isPaused ? "pause.circle.fill" : "moon.zzz.fill"
+        snapshot.isSleeping ? "moon.zzz.fill" : "sun.horizon.fill"
     }
 
     private func statusTitle(for snapshot: BabySleepSnapshot, showName: Bool) -> String {
         let state = snapshot.isSleeping
-            ? (snapshot.isPaused ? String(localized: "Paused") : String(localized: "Sleeping"))
+            ? String(localized: "Sleeping")
             : String(localized: "Awake")
         if showName {
             return "\(snapshot.name) · \(state)"
@@ -608,59 +569,6 @@ struct SleepTrackerWidgetEntryView: View {
                 .tracking(0.5)
                 .lineLimit(1)
         }
-    }
-
-    private func pauseResumeButton(for snapshot: BabySleepSnapshot, compact: Bool = false) -> some View {
-        let accent = snapshot.accentColor
-        return Button(intent: TogglePauseSleepIntent(
-            babyID: snapshot.id,
-            babyName: snapshot.name,
-            colorToken: snapshot.colorToken
-        )) {
-            HStack(spacing: 5) {
-                Image(systemName: snapshot.isPaused ? "play.fill" : "pause.fill")
-                    .font(.caption.weight(.semibold))
-                Text(snapshot.isPaused ? "Resume" : "Pause")
-                    .font(compact ? .caption.weight(.semibold) : .subheadline.weight(.semibold))
-            }
-            .foregroundStyle(accent.color)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, compact ? 7 : 9)
-            .padding(.horizontal, compact ? 8 : 10)
-            .background(
-                RoundedRectangle(cornerRadius: compact ? 10 : 12, style: .continuous)
-                    .fill(accent.tint)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: compact ? 10 : 12, style: .continuous)
-                    .strokeBorder(accent.border, lineWidth: 1)
-            )
-        }
-        .buttonStyle(.plain)
-    }
-
-    private func pauseResumeIconButton(for snapshot: BabySleepSnapshot) -> some View {
-        let accent = snapshot.accentColor
-        return Button(intent: TogglePauseSleepIntent(
-            babyID: snapshot.id,
-            babyName: snapshot.name,
-            colorToken: snapshot.colorToken
-        )) {
-            Image(systemName: snapshot.isPaused ? "play.fill" : "pause.fill")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(accent.color)
-                .frame(width: 34)
-                .padding(.vertical, 8)
-                .background(
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .fill(accent.tint)
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .strokeBorder(accent.border, lineWidth: 1)
-                )
-        }
-        .buttonStyle(.plain)
     }
 
     private func toggleButton(for snapshot: BabySleepSnapshot, compact: Bool) -> some View {

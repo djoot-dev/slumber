@@ -420,12 +420,23 @@ enum WidgetSnapshotLoader {
                     case .sleep:
                         let eventEnd = event.endTime ?? (event.pausedAt ?? date)
                         if eventEnd >= startOfToday {
-                            let overlapStart = max(event.startTime, startOfToday)
-                            let overlapEnd = min(eventEnd, date)
-                            let rawSpan = max(0, overlapEnd.timeIntervalSince(overlapStart))
-                            let totalSpan = max(1, eventEnd.timeIntervalSince(event.startTime))
-                            let pausedFraction = min(1, event.totalPausedDuration / totalSpan)
-                            todaySleepSeconds += rawSpan * (1 - pausedFraction)
+                            let intervals = event.pauseIntervals
+                            if !intervals.isEmpty {
+                                for segment in event.asleepSegments(at: date) {
+                                    let overlapStart = max(segment.start, startOfToday)
+                                    let overlapEnd = min(segment.end, date)
+                                    if overlapEnd > overlapStart {
+                                        todaySleepSeconds += overlapEnd.timeIntervalSince(overlapStart)
+                                    }
+                                }
+                            } else {
+                                let overlapStart = max(event.startTime, startOfToday)
+                                let overlapEnd = min(eventEnd, date)
+                                let rawSpan = max(0, overlapEnd.timeIntervalSince(overlapStart))
+                                let totalSpan = max(1, eventEnd.timeIntervalSince(event.startTime))
+                                let pausedFraction = min(1, event.effectivePausedDuration / totalSpan)
+                                todaySleepSeconds += rawSpan * (1 - pausedFraction)
+                            }
                             todaySleepCount += 1
                         }
                     case .diaper:

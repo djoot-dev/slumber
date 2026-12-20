@@ -258,7 +258,11 @@ final class TrackingManager {
 
         if let activeEvent = try await fetchActiveEvent(type: type, for: targetBaby.id) {
             if let pausedAt = activeEvent.pausedAt {
-                activeEvent.totalPausedDuration += max(0, now.timeIntervalSince(pausedAt))
+                if now > pausedAt {
+                    var intervals = activeEvent.pauseIntervals
+                    intervals.append(.init(start: pausedAt, end: now))
+                    activeEvent.pauseIntervals = intervals
+                }
                 activeEvent.pausedAt = nil
             }
             activeEvent.endTime = now
@@ -294,30 +298,62 @@ final class TrackingManager {
         return newEvent
     }
 
-    /// Pauses the active event of `type` for `babyID` (or the primary baby) if running, or resumes it if paused.
+    /// Resumes the most recently ended sleep session for `babyID` (or the primary baby) if no sleep is
+    /// currently active and the ended sleep finished within `maxGap` seconds.
+    /// Records the awake gap between the previous `endTime` and `now` in `pauseIntervals`.
     @discardableResult
-    func togglePause(type: EventType, for babyID: UUID? = nil) async throws -> TrackingEvent? {
+    func resumeLatestSleep(
+        for babyID: UUID? = nil,
+        maxGap: TimeInterval = 30 * 60,
+        at now: Date = Date()
+    ) async throws -> TrackingEvent? {
         let targetBaby = try resolveBaby(id: babyID)
-        guard let activeEvent = try await fetchActiveEvent(type: type, for: targetBaby.id) else {
+        if try await fetchActiveEvent(type: .sleep, for: targetBaby.id) != nil {
             return nil
         }
 
-        let now = Date()
-        if let pausedAt = activeEvent.pausedAt {
-            activeEvent.totalPausedDuration += max(0, now.timeIntervalSince(pausedAt))
-            activeEvent.pausedAt = nil
-        } else {
-            activeEvent.pausedAt = now
+        let recent = try await fetchRecentEvents(limit: 12, for: targetBaby.id)
+        guard let latestEnded = recent
+            .filter({ $0.type == .sleep && $0.endTime != nil })
+            .max(by: { ($0.endTime ?? .distantPast) < ($1.endTime ?? .distantPast) }),
+              let previousEnd = latestEnded.endTime,
+              latestEnded.canResumeSleep(at: now, maxGap: maxGap) else {
+            return nil
         }
-        activeEvent.updatedAt = now
-        activeEvent.needsCloudSync = true
+
+        if now > previousEnd {
+            var intervals = latestEnded.pauseIntervals
+            intervals.append(.init(start: previousEnd, end: now))
+            latestEnded.pauseIntervals = intervals
+        }
+        latestEnded.pausedAt = nil
+        latestEnded.endTime = nil
+        latestEnded.updatedAt = now
+        latestEnded.needsCloudSync = true
 
         try modelContext.save()
         NotificationCenter.default.post(name: .slumberLocalDataDidChange, object: nil)
-        if type == .sleep {
-            await updateSleepLiveActivities(for: activeEvent)
+        await startSleepLiveActivity(for: latestEnded, baby: targetBaby)
+        await SleepNotificationManager.shared.reschedule(for: targetBaby, in: modelContext)
+        return latestEnded
+    }
+
+    /// Removes a recorded awake gap from a sleep session, merging the time back into sleep duration.
+    func removePauseInterval(_ interval: TrackingEvent.PauseInterval, from event: TrackingEvent) async throws {
+        var intervals = event.pauseIntervals
+        let previousCount = intervals.count
+        intervals.removeAll { $0.id == interval.id }
+        guard intervals.count != previousCount else { return }
+
+        event.pauseIntervals = intervals
+        event.updatedAt = Date()
+        event.needsCloudSync = true
+        try modelContext.save()
+        NotificationCenter.default.post(name: .slumberLocalDataDidChange, object: nil)
+
+        if event.type == .sleep && event.isActive {
+            await updateSleepLiveActivities(for: event)
         }
-        return activeEvent
     }
 
     /// Returns the currently active (ongoing) event for the given `type` (optionally scoped to `babyID`).
@@ -440,11 +476,30 @@ final class TrackingManager {
         }
         if let endTime {
             if let pausedAt = event.pausedAt {
-                event.totalPausedDuration += max(0, endTime.timeIntervalSince(pausedAt))
+                if endTime > pausedAt {
+                    var intervals = event.pauseIntervals
+                    intervals.append(.init(start: pausedAt, end: endTime))
+                    event.pauseIntervals = intervals
+                }
                 event.pausedAt = nil
             }
-            let maxSpan = max(0, endTime.timeIntervalSince(startTime))
-            event.totalPausedDuration = min(event.totalPausedDuration, maxSpan)
+            if !event.pauseIntervals.isEmpty {
+                let clamped = event.pauseIntervals.compactMap { gap -> TrackingEvent.PauseInterval? in
+                    let s = max(startTime, gap.start)
+                    let e = min(endTime, gap.end)
+                    return e > s ? .init(start: s, end: e) : nil
+                }
+                event.pauseIntervals = clamped
+            } else {
+                let maxSpan = max(0, endTime.timeIntervalSince(startTime))
+                event.totalPausedDuration = min(event.totalPausedDuration, maxSpan)
+            }
+        } else if !event.pauseIntervals.isEmpty {
+            let clamped = event.pauseIntervals.compactMap { gap -> TrackingEvent.PauseInterval? in
+                let s = max(startTime, gap.start)
+                return gap.end > s ? .init(start: s, end: gap.end) : nil
+            }
+            event.pauseIntervals = clamped
         }
         event.updatedAt = Date()
         event.needsCloudSync = true

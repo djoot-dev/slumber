@@ -146,60 +146,6 @@ struct ToggleSleepIntent: AppIntent, LiveActivityIntent {
     }
 }
 
-/// Pauses or resumes the active sleep tracking session and reloads all widget timelines.
-struct TogglePauseSleepIntent: AppIntent, LiveActivityIntent {
-    static let title: LocalizedStringResource = "Pause or Resume Sleep"
-    static let description = IntentDescription("Pauses or resumes the currently active sleep session.")
-    static let openAppWhenRun: Bool = false
-
-    @Parameter(title: "Baby")
-    var baby: BabyEntity?
-
-    init() {}
-
-    init(baby: BabyEntity?) {
-        self.baby = baby
-    }
-
-    init(babyID: UUID?, babyName: String = "", colorToken: String = BabyColor.amber.rawValue) {
-        if let babyID {
-            self.baby = BabyEntity(
-                id: babyID,
-                name: babyName.isEmpty ? String(localized: "Baby") : babyName,
-                colorToken: colorToken
-            )
-        }
-    }
-
-    @MainActor
-    func perform() async throws -> some IntentResult {
-        let targetBabyID: UUID?
-        if let baby {
-            targetBabyID = baby.id
-        } else {
-            let babies = try TrackingManager.shared.fetchBabies()
-            if babies.count > 1 {
-                let choices = babies.enumerated().map { index, item in
-                    BabyEntity(
-                        id: item.id,
-                        name: item.displayName(fallbackIndex: index),
-                        colorToken: item.colorToken
-                    )
-                }
-                let selected = try await $baby.requestDisambiguation(among: choices)
-                targetBabyID = selected.id
-            } else {
-                targetBabyID = babies.first?.id
-            }
-        }
-
-        try await TrackingManager.shared.togglePause(type: .sleep, for: targetBabyID)
-        WidgetCenter.shared.reloadTimelines(ofKind: "SleepTrackerWidget")
-        ControlCenter.shared.reloadAllControls()
-        return .result()
-    }
-}
-
 /// Starts or stops sleep tracking from a Control Center toggle.
 struct SetSleepStateIntent: SetValueIntent, LiveActivityIntent {
     static let title: LocalizedStringResource = "Set Sleep Tracking"

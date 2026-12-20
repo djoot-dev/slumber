@@ -486,7 +486,7 @@ struct TrendsView: View {
         let selectedDayFeedCount: Int? = selectedDay.map { day in
             activeFeedMarkers.filter { Calendar.current.isDate($0.day, inSameDayAs: day) }.count
         }
-        let showLegendRow = !projectedBlocks.isEmpty || (canShowFeedOverlay && showFeedOverlay)
+        let showLegendRow = !projectedBlocks.isEmpty || !summary.rhythmGaps.isEmpty || (canShowFeedOverlay && showFeedOverlay)
 
         return VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top, spacing: 10) {
@@ -552,6 +552,9 @@ struct TrendsView: View {
                             legendDot(color: QuickTrackerPalette.nursing, label: "Nursing")
                         }
                     }
+                    if !summary.rhythmGaps.isEmpty {
+                        legendDot(color: SlumberTheme.amber.opacity(0.22), label: "Awake gap")
+                    }
                     if !projectedBlocks.isEmpty {
                         legendDot(color: SlumberTheme.amber.opacity(0.28), label: "Projected")
                     }
@@ -559,6 +562,20 @@ struct TrendsView: View {
             }
 
             Chart {
+                ForEach(summary.rhythmGaps) { gap in
+                    let clampedEnd = min(24, max(gap.endHour, gap.startHour + 0.08))
+                    let clampedStart = max(0, min(gap.startHour, clampedEnd - 0.08))
+                    BarMark(
+                        x: .value("Day", gap.day, unit: .day),
+                        yStart: .value("Start", 24 - clampedEnd),
+                        yEnd: .value("End", 24 - clampedStart),
+                        width: .ratio(0.28)
+                    )
+                    .foregroundStyle(SlumberTheme.amber.opacity(0.2))
+                    .opacity(barOpacity(for: gap.day))
+                    .cornerRadius(2)
+                }
+
                 ForEach(summary.rhythmBlocks) { block in
                     let clampedEnd = min(24, max(block.endHour, block.startHour + 0.15))
                     let clampedStart = max(0, min(block.startHour, clampedEnd - 0.15))

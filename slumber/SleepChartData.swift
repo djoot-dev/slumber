@@ -60,6 +60,7 @@ struct SleepTrendsSummary {
     let dailyTotals: [DailySleepTotal]
     let dailySegments: [DailySleepSegment]
     let rhythmBlocks: [SleepRhythmBlock]
+    let rhythmGaps: [SleepRhythmBlock]
     let averageDailyHours: Double
     let averageNightHours: Double
     let averageDayHours: Double
@@ -88,6 +89,7 @@ enum SleepChartDataBuilder {
                 dailyTotals: [],
                 dailySegments: [],
                 rhythmBlocks: [],
+                rhythmGaps: [],
                 averageDailyHours: 0,
                 averageNightHours: 0,
                 averageDayHours: 0,
@@ -112,6 +114,7 @@ enum SleepChartDataBuilder {
         }
 
         var rhythmBlocks: [SleepRhythmBlock] = []
+        var rhythmGaps: [SleepRhythmBlock] = []
         var longestStretchSeconds: TimeInterval = 0
 
         let sleepEvents = events.filter { $0.type == .sleep }
@@ -125,49 +128,124 @@ enum SleepChartDataBuilder {
             guard rawSpan > 0, effectiveDuration > 0 else { continue }
 
             longestStretchSeconds = max(longestStretchSeconds, effectiveDuration)
+            let pauseIntervals = event.pauseIntervals
+            let hasExactIntervals = !pauseIntervals.isEmpty
             let activeRatio = min(1.0, effectiveDuration / rawSpan)
 
-            let firstDay = max(windowStart, calendar.startOfDay(for: event.startTime))
-            let lastDay = min(todayStart, calendar.startOfDay(for: effectiveEnd))
+            if hasExactIntervals {
+                let asleepSegments = event.asleepSegments(at: referenceDate)
+                for (segmentIndex, segment) in asleepSegments.enumerated() {
+                    let segEnd = min(segment.end, referenceDate)
+                    guard segEnd > windowStart, segment.start < windowEnd, segEnd > segment.start else { continue }
 
-            var cursorDay = firstDay
-            while cursorDay <= lastDay {
-                guard let nextDay = calendar.date(byAdding: .day, value: 1, to: cursorDay) else { break }
-
-                let clampedStart = max(event.startTime, cursorDay)
-                let clampedEnd = min(effectiveEnd, nextDay)
-                let overlap = clampedEnd.timeIntervalSince(clampedStart)
-
-                if overlap > 0 {
-                    sessionIDsByDay[cursorDay, default: []].insert(event.id)
-
-                    let startHour = clampedStart.timeIntervalSince(cursorDay) / 3600.0
-                    let endHour = clampedEnd.timeIntervalSince(cursorDay) / 3600.0
-                    rhythmBlocks.append(
-                        SleepRhythmBlock(
-                            id: "\(event.id.uuidString)-\(cursorDay.timeIntervalSince1970)",
-                            eventID: event.id,
-                            day: cursorDay,
-                            startHour: max(0, min(24, startHour)),
-                            endHour: max(0, min(24, endHour)),
-                            isActive: event.isActive,
-                            isPaused: event.isPaused
-                        )
-                    )
-
-                    // Split the day into Night [00:00–07:00), Day [07:00–19:00), Night [19:00–24:00).
-                    let morningBoundary = cursorDay.addingTimeInterval(7 * 3600)
-                    let eveningBoundary = cursorDay.addingTimeInterval(19 * 3600)
-
-                    let earlyNight = max(0, min(clampedEnd, morningBoundary).timeIntervalSince(clampedStart))
-                    let daytime = max(0, min(clampedEnd, eveningBoundary).timeIntervalSince(max(clampedStart, morningBoundary)))
-                    let lateNight = max(0, clampedEnd.timeIntervalSince(max(clampedStart, eveningBoundary)))
-
-                    nightSecondsByDay[cursorDay, default: 0] += (earlyNight + lateNight) * activeRatio
-                    daySecondsByDay[cursorDay, default: 0] += daytime * activeRatio
+                    let firstDay = max(windowStart, calendar.startOfDay(for: segment.start))
+                    let lastDay = min(todayStart, calendar.startOfDay(for: segEnd))
+                    var cursorDay = firstDay
+                    while cursorDay <= lastDay {
+                        guard let nextDay = calendar.date(byAdding: .day, value: 1, to: cursorDay) else { break }
+                        let clampedStart = max(segment.start, cursorDay)
+                        let clampedEnd = min(segEnd, nextDay)
+                        let overlap = clampedEnd.timeIntervalSince(clampedStart)
+                        if overlap > 0 {
+                            sessionIDsByDay[cursorDay, default: []].insert(event.id)
+                            let startHour = clampedStart.timeIntervalSince(cursorDay) / 3600.0
+                            let endHour = clampedEnd.timeIntervalSince(cursorDay) / 3600.0
+                            rhythmBlocks.append(
+                                SleepRhythmBlock(
+                                    id: "\(event.id.uuidString)-s\(segmentIndex)-\(cursorDay.timeIntervalSince1970)",
+                                    eventID: event.id,
+                                    day: cursorDay,
+                                    startHour: max(0, min(24, startHour)),
+                                    endHour: max(0, min(24, endHour)),
+                                    isActive: event.isActive,
+                                    isPaused: false
+                                )
+                            )
+                            let morningBoundary = cursorDay.addingTimeInterval(7 * 3600)
+                            let eveningBoundary = cursorDay.addingTimeInterval(19 * 3600)
+                            let earlyNight = max(0, min(clampedEnd, morningBoundary).timeIntervalSince(clampedStart))
+                            let daytime = max(0, min(clampedEnd, eveningBoundary).timeIntervalSince(max(clampedStart, morningBoundary)))
+                            let lateNight = max(0, clampedEnd.timeIntervalSince(max(clampedStart, eveningBoundary)))
+                            nightSecondsByDay[cursorDay, default: 0] += earlyNight + lateNight
+                            daySecondsByDay[cursorDay, default: 0] += daytime
+                        }
+                        cursorDay = nextDay
+                    }
                 }
 
-                cursorDay = nextDay
+                for (gapIndex, gap) in pauseIntervals.enumerated() {
+                    let gapStart = max(event.startTime, gap.start)
+                    let gapEnd = min(effectiveEnd, gap.end)
+                    guard gapEnd > windowStart, gapStart < windowEnd, gapEnd > gapStart else { continue }
+
+                    let firstDay = max(windowStart, calendar.startOfDay(for: gapStart))
+                    let lastDay = min(todayStart, calendar.startOfDay(for: gapEnd))
+                    var cursorDay = firstDay
+                    while cursorDay <= lastDay {
+                        guard let nextDay = calendar.date(byAdding: .day, value: 1, to: cursorDay) else { break }
+                        let clampedStart = max(gapStart, cursorDay)
+                        let clampedEnd = min(gapEnd, nextDay)
+                        if clampedEnd > clampedStart {
+                            let startHour = clampedStart.timeIntervalSince(cursorDay) / 3600.0
+                            let endHour = clampedEnd.timeIntervalSince(cursorDay) / 3600.0
+                            rhythmGaps.append(
+                                SleepRhythmBlock(
+                                    id: "\(event.id.uuidString)-g\(gapIndex)-\(cursorDay.timeIntervalSince1970)",
+                                    eventID: event.id,
+                                    day: cursorDay,
+                                    startHour: max(0, min(24, startHour)),
+                                    endHour: max(0, min(24, endHour)),
+                                    isActive: event.isActive,
+                                    isPaused: true
+                                )
+                            )
+                        }
+                        cursorDay = nextDay
+                    }
+                }
+            } else {
+                let firstDay = max(windowStart, calendar.startOfDay(for: event.startTime))
+                let lastDay = min(todayStart, calendar.startOfDay(for: effectiveEnd))
+
+                var cursorDay = firstDay
+                while cursorDay <= lastDay {
+                    guard let nextDay = calendar.date(byAdding: .day, value: 1, to: cursorDay) else { break }
+
+                    let clampedStart = max(event.startTime, cursorDay)
+                    let clampedEnd = min(effectiveEnd, nextDay)
+                    let overlap = clampedEnd.timeIntervalSince(clampedStart)
+
+                    if overlap > 0 {
+                        sessionIDsByDay[cursorDay, default: []].insert(event.id)
+
+                        let startHour = clampedStart.timeIntervalSince(cursorDay) / 3600.0
+                        let endHour = clampedEnd.timeIntervalSince(cursorDay) / 3600.0
+                        rhythmBlocks.append(
+                            SleepRhythmBlock(
+                                id: "\(event.id.uuidString)-\(cursorDay.timeIntervalSince1970)",
+                                eventID: event.id,
+                                day: cursorDay,
+                                startHour: max(0, min(24, startHour)),
+                                endHour: max(0, min(24, endHour)),
+                                isActive: event.isActive,
+                                isPaused: event.isPaused
+                            )
+                        )
+
+                        // Split the day into Night [00:00–07:00), Day [07:00–19:00), Night [19:00–24:00).
+                        let morningBoundary = cursorDay.addingTimeInterval(7 * 3600)
+                        let eveningBoundary = cursorDay.addingTimeInterval(19 * 3600)
+
+                        let earlyNight = max(0, min(clampedEnd, morningBoundary).timeIntervalSince(clampedStart))
+                        let daytime = max(0, min(clampedEnd, eveningBoundary).timeIntervalSince(max(clampedStart, morningBoundary)))
+                        let lateNight = max(0, clampedEnd.timeIntervalSince(max(clampedStart, eveningBoundary)))
+
+                        nightSecondsByDay[cursorDay, default: 0] += (earlyNight + lateNight) * activeRatio
+                        daySecondsByDay[cursorDay, default: 0] += daytime * activeRatio
+                    }
+
+                    cursorDay = nextDay
+                }
             }
         }
 
@@ -206,6 +284,7 @@ enum SleepChartDataBuilder {
             dailyTotals: dailyTotals,
             dailySegments: dailySegments,
             rhythmBlocks: rhythmBlocks,
+            rhythmGaps: rhythmGaps,
             averageDailyHours: avgTotal,
             averageNightHours: avgNight,
             averageDayHours: avgDay,

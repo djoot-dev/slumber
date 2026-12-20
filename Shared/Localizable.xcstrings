@@ -229,6 +229,22 @@
         }
       }
     },
+    "%@ · %@ awake": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · %@ vågen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · %@ awake"
+          }
+        }
+      }
+    },
     "%@ · %@ · L %@ · R %@": {
       "localizations": {
         "da": {
@@ -397,16 +413,6 @@
         }
       }
     },
-    "%@ · Paused": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ · Pause"
-          }
-        }
-      }
-    },
     "%@ · Pumping": {
       "localizations": {
         "da": {
@@ -459,16 +465,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ – Igangværende"
-          }
-        }
-      }
-    },
-    "%@ – Paused": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ – Pause"
           }
         }
       }
@@ -1187,6 +1183,22 @@
         }
       }
     },
+    "Awake Gaps": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vågenpauser"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Awake Gaps"
+          }
+        }
+      }
+    },
     "Awake for %@": {
       "localizations": {
         "da": {
@@ -1229,6 +1241,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Vågen i %lldm"
+          }
+        }
+      }
+    },
+    "Awake gap": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vågenpause"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Awake gap"
           }
         }
       }
@@ -2483,96 +2511,6 @@
         }
       }
     },
-    "PAUSED": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "PAUSE"
-          }
-        }
-      }
-    },
-    "Pause": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pause"
-          }
-        }
-      }
-    },
-    "Pause Sleep": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sæt søvn på pause"
-          }
-        }
-      }
-    },
-    "Pause or Resume Sleep": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sæt søvn på pause eller genoptag"
-          }
-        }
-      }
-    },
-    "Pause or resume the currently active sleep session.": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sætter den aktive søvnsession på pause eller genoptager den."
-          }
-        }
-      }
-    },
-    "Paused": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pause"
-          }
-        }
-      }
-    },
-    "Paused Duration": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Varighed på pause"
-          }
-        }
-      }
-    },
-    "Paused at %@": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sat på pause kl. %@"
-          }
-        }
-      }
-    },
-    "Pauses or resumes the currently active sleep session.": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sætter den aktive søvnsession på pause eller genoptager den."
-          }
-        }
-      }
-    },
     "Per Bottle": {
       "localizations": {
         "da": {
@@ -2794,22 +2732,34 @@
         }
       }
     },
-    "Resume": {
+    "Remove awake gap": {
       "localizations": {
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Genoptag"
+            "value": "Fjern vågenpause"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove awake gap"
           }
         }
       }
     },
-    "Resume Sleep": {
+    "Resume last sleep": {
       "localizations": {
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Genoptag søvn"
+            "value": "Genoptag seneste søvn"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resume last sleep"
           }
         }
       }
@@ -3080,16 +3030,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Søvnlogs synkroniseres med alle i denne deling."
-          }
-        }
-      }
-    },
-    "Sleep paused": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Søvn sat på pause"
           }
         }
       }

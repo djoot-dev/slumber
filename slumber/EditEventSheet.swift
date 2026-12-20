@@ -22,6 +22,7 @@ struct EditEventSheet: View {
     @State private var bottleMl: Int
     @State private var pumpLeftMl: Int
     @State private var pumpRightMl: Int
+    @State private var pauseIntervals: [TrackingEvent.PauseInterval]
     @State private var volumeUnit: VolumeUnit = BabyProfileStore.volumeUnit
     @State private var isProcessing = false
     @State private var showDeleteConfirmation = false
@@ -39,6 +40,7 @@ struct EditEventSheet: View {
         _bottleMl = State(initialValue: event.bottleMl ?? BabyProfileStore.lastBottleMl)
         _pumpLeftMl = State(initialValue: event.pumpLeftMl ?? 0)
         _pumpRightMl = State(initialValue: event.pumpRightMl ?? 0)
+        _pauseIntervals = State(initialValue: event.pauseIntervals)
     }
 
     private var isInstantEvent: Bool {
@@ -81,13 +83,20 @@ struct EditEventSheet: View {
         return endTime >= startTime
     }
 
+    private var draftPausedDuration: TimeInterval {
+        if !pauseIntervals.isEmpty {
+            return pauseIntervals.reduce(0) { $0 + $1.duration }
+        }
+        return event.pauseIntervals.isEmpty ? event.totalPausedDuration : 0
+    }
+
     private var durationSummary: String {
         let effectiveEnd = endTime ?? event.pausedAt ?? Date()
         let rawInterval = effectiveEnd.timeIntervalSince(startTime)
         if rawInterval < 0 {
             return String(localized: "Invalid range")
         }
-        let netInterval = max(0, rawInterval - event.totalPausedDuration)
+        let netInterval = max(0, rawInterval - draftPausedDuration)
         return SleepFormatting.formatDuration(netInterval)
     }
 
@@ -116,6 +125,9 @@ struct EditEventSheet: View {
                     startTimeCard
                     if !isInstantEvent {
                         endTimeCard
+                    }
+                    if event.type == .sleep && !pauseIntervals.isEmpty {
+                        awakeGapsCard
                     }
                     deleteButton
                 }
@@ -370,10 +382,72 @@ struct EditEventSheet: View {
         )
     }
 
+    private var awakeGapsCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 8) {
+                Image(systemName: "sun.horizon")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(SlumberTheme.amber)
+                Text("Awake Gaps")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(SlumberTheme.textPrimary)
+                Spacer()
+                Text(SleepFormatting.formatDuration(draftPausedDuration))
+                    .font(.caption.weight(.semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(SlumberTheme.textSecondary)
+            }
+
+            ForEach(pauseIntervals) { gap in
+                HStack(spacing: 10) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("\(gap.start.formatted(date: .omitted, time: .shortened)) – \(gap.end.formatted(date: .omitted, time: .shortened))")
+                            .font(.subheadline.weight(.medium))
+                            .monospacedDigit()
+                            .foregroundStyle(SlumberTheme.textPrimary)
+                        Text(SleepFormatting.formatDuration(gap.duration))
+                            .font(.caption)
+                            .monospacedDigit()
+                            .foregroundStyle(SlumberTheme.textSecondary)
+                    }
+
+                    Spacer()
+
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.2)) {
+                            pauseIntervals.removeAll { $0.id == gap.id }
+                        }
+                    } label: {
+                        Image(systemName: "minus.circle.fill")
+                            .font(.body)
+                            .foregroundStyle(SlumberTheme.textSecondary.opacity(0.8))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Remove awake gap")
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 10)
+                .background(
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill(SlumberTheme.elevatedControl)
+                )
+            }
+        }
+        .padding(18)
+        .background(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .fill(SlumberTheme.cardBackground)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .strokeBorder(SlumberTheme.cardBorder, lineWidth: 1)
+        )
+    }
+
     private var durationBanner: some View {
         HStack {
             VStack(alignment: .leading, spacing: 4) {
-                Text(endTime == nil ? (event.isPaused ? "Paused Duration" : "Ongoing Duration") : "Total Duration")
+                Text(endTime == nil ? "Ongoing Duration" : "Total Duration")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(SlumberTheme.textSecondary)
 
@@ -386,7 +460,7 @@ struct EditEventSheet: View {
             Spacer()
 
             if endTime == nil {
-                Text(event.isPaused ? "PAUSED" : "ACTIVE")
+                Text("ACTIVE")
                     .font(.caption.weight(.bold))
                     .foregroundStyle(SlumberTheme.amber)
                     .padding(.horizontal, 10)
@@ -615,6 +689,16 @@ struct EditEventSheet: View {
             switch event.type {
             case .sleep:
                 resolvedEndTime = endTime
+                if pauseIntervals != event.pauseIntervals {
+                    if pauseIntervals.isEmpty {
+                        updatedMetadata.removeValue(forKey: TrackingEvent.MetadataKey.pauseIntervals)
+                        event.totalPausedDuration = 0
+                    } else if let data = try? JSONEncoder().encode(pauseIntervals.sorted { $0.start < $1.start }),
+                              let json = String(data: data, encoding: .utf8) {
+                        updatedMetadata[TrackingEvent.MetadataKey.pauseIntervals] = json
+                        event.totalPausedDuration = pauseIntervals.reduce(0) { $0 + $1.duration }
+                    }
+                }
             case .diaper:
                 updatedMetadata[TrackingEvent.MetadataKey.diaperKind] = diaperKind.rawValue
                 resolvedEndTime = startTime

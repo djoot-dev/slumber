@@ -174,9 +174,9 @@ struct ContentView: View {
                                 await toggleSleep(for: baby)
                             }
                         },
-                        onTogglePause: {
+                        onResumeLastSleep: {
                             Task {
-                                await togglePause(for: baby)
+                                await resumeLastSleep(for: baby)
                             }
                         },
                         onLogDiaper: { kind in
@@ -984,13 +984,13 @@ struct ContentView: View {
         }
     }
 
-    private func togglePause(for baby: Baby) async {
+    private func resumeLastSleep(for baby: Baby) async {
         guard !togglingBabyIDs.contains(baby.id) else { return }
         togglingBabyIDs.insert(baby.id)
         defer { togglingBabyIDs.remove(baby.id) }
 
         do {
-            try await TrackingManager.shared.togglePause(type: .sleep, for: baby.id)
+            try await TrackingManager.shared.resumeLatestSleep(for: baby.id)
             WidgetCenter.shared.reloadTimelines(ofKind: "SleepTrackerWidget")
             ControlCenter.shared.reloadAllControls()
             lastRefreshDate = Date()
@@ -1171,17 +1171,33 @@ struct ContentView: View {
         var sessionCount = 0
 
         for event in events {
-            let effectiveEnd = event.endTime ?? event.pausedAt ?? referenceDate
-            let clampedStart = max(event.startTime, startOfToday)
-            let clampedEnd = min(effectiveEnd, referenceDate)
-            let rawOverlap = clampedEnd.timeIntervalSince(clampedStart)
-            let overlap = min(rawOverlap, event.duration(at: referenceDate))
+            let intervals = event.pauseIntervals
+            if !intervals.isEmpty {
+                var hadOverlap = false
+                for segment in event.asleepSegments(at: referenceDate) {
+                    let overlapStart = max(segment.start, startOfToday)
+                    let overlapEnd = min(segment.end, referenceDate)
+                    if overlapEnd > overlapStart {
+                        totalDuration += overlapEnd.timeIntervalSince(overlapStart)
+                        hadOverlap = true
+                    }
+                }
+                if hadOverlap || Calendar.current.isDate(event.startTime, inSameDayAs: referenceDate) {
+                    sessionCount += 1
+                }
+            } else {
+                let effectiveEnd = event.endTime ?? event.pausedAt ?? referenceDate
+                let clampedStart = max(event.startTime, startOfToday)
+                let clampedEnd = min(effectiveEnd, referenceDate)
+                let rawOverlap = clampedEnd.timeIntervalSince(clampedStart)
+                let overlap = min(rawOverlap, event.duration(at: referenceDate))
 
-            if overlap > 0 {
-                totalDuration += overlap
-                sessionCount += 1
-            } else if Calendar.current.isDate(event.startTime, inSameDayAs: referenceDate) {
-                sessionCount += 1
+                if overlap > 0 {
+                    totalDuration += overlap
+                    sessionCount += 1
+                } else if Calendar.current.isDate(event.startTime, inSameDayAs: referenceDate) {
+                    sessionCount += 1
+                }
             }
         }
 
@@ -1208,7 +1224,7 @@ private struct BabyHeroCard: View {
     let volumeUnit: VolumeUnit
     let isToggling: Bool
     let onToggleSleep: () -> Void
-    let onTogglePause: () -> Void
+    let onResumeLastSleep: () -> Void
     let onLogDiaper: (DiaperKind) -> Void
     let onLogNursing: (NursingSide) -> Void
     let onQuickLogBottle: () -> Void
@@ -1266,13 +1282,11 @@ private struct BabyHeroCard: View {
     }
 
     private var statusIcon: String {
-        guard let activeSleep else { return "sun.horizon.fill" }
-        return activeSleep.isPaused ? "pause.circle.fill" : "moon.zzz.fill"
+        activeSleep == nil ? "sun.horizon.fill" : "moon.zzz.fill"
     }
 
     private var statusLabel: String {
-        guard let activeSleep else { return String(localized: "Awake") }
-        return activeSleep.isPaused ? String(localized: "Paused") : String(localized: "Sleeping")
+        activeSleep == nil ? String(localized: "Awake") : String(localized: "Sleeping")
     }
 
     var body: some View {
@@ -1370,38 +1384,20 @@ private struct BabyHeroCard: View {
         let awakeFontSize: CGFloat = isMultiBaby ? 24 : 30
 
         if let activeSleep {
-            if activeSleep.isPaused {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(SleepFormatting.formatLiveTimer(duration: activeSleep.duration()))
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(SleepFormatting.formatLiveTimer(duration: activeSleep.duration(at: context.date)))
                         .font(.system(size: timerFontSize, weight: .bold, design: .rounded))
                         .monospacedDigit()
-                        .foregroundStyle(accent.color.opacity(0.65))
+                        .foregroundStyle(accent.color)
                         .minimumScaleFactor(0.7)
                         .lineLimit(1)
                         .frame(maxWidth: .infinity, alignment: .leading)
 
-                    if let pausedAt = activeSleep.pausedAt {
-                        Text("Paused at \(pausedAt.formatted(date: .omitted, time: .shortened))")
+                    if isMultiBaby {
+                        Text("Started \(activeSleep.startTime.formatted(date: .omitted, time: .shortened))")
                             .font(.caption)
                             .foregroundStyle(SlumberTheme.textSecondary)
-                    }
-                }
-            } else {
-                TimelineView(.periodic(from: .now, by: 1)) { context in
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(SleepFormatting.formatLiveTimer(duration: activeSleep.duration(at: context.date)))
-                            .font(.system(size: timerFontSize, weight: .bold, design: .rounded))
-                            .monospacedDigit()
-                            .foregroundStyle(accent.color)
-                            .minimumScaleFactor(0.7)
-                            .lineLimit(1)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-
-                        if isMultiBaby {
-                            Text("Started \(activeSleep.startTime.formatted(date: .omitted, time: .shortened))")
-                                .font(.caption)
-                                .foregroundStyle(SlumberTheme.textSecondary)
-                        }
                     }
                 }
             }
@@ -1492,78 +1488,84 @@ private struct BabyHeroCard: View {
         let buttonFont: Font = isMultiBaby ? .headline.weight(.bold) : .title3.weight(.bold)
 
         if let activeSleep {
-            HStack(spacing: 10) {
-                Button(action: onTogglePause) {
-                    HStack(spacing: 7) {
-                        Image(systemName: activeSleep.isPaused ? "play.fill" : "pause.fill")
-                            .font(isMultiBaby ? .subheadline.weight(.semibold) : .title3.weight(.semibold))
-                        Text(activeSleep.isPaused ? "Resume" : "Pause")
-                            .font(buttonFont)
-                    }
-                    .foregroundStyle(activeSleep.isPaused ? SlumberTheme.background : accent.color)
-                    .frame(maxWidth: .infinity)
-                    .frame(minHeight: buttonHeight)
-                    .background(
-                        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                            .fill(activeSleep.isPaused ? accent.color : SlumberTheme.elevatedControl)
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                            .strokeBorder(
-                                activeSleep.isPaused ? Color.clear : accent.border,
-                                lineWidth: 1.5
-                            )
-                    )
-                }
-                .buttonStyle(.plain)
-                .disabled(isToggling)
-                .opacity(isToggling ? 0.65 : 1)
-                .sensoryFeedback(.impact(weight: .light), trigger: activeSleep.isPaused)
-
-                Button(action: onToggleSleep) {
-                    HStack(spacing: 7) {
-                        Image(systemName: "sunrise.fill")
-                            .font(isMultiBaby ? .subheadline.weight(.semibold) : .title3.weight(.semibold))
-                        Text("Wake Up")
-                            .font(buttonFont)
-                    }
-                    .foregroundStyle(accent.color)
-                    .frame(maxWidth: .infinity)
-                    .frame(minHeight: buttonHeight)
-                    .background(
-                        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                            .fill(accent.tint)
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                            .strokeBorder(accent.border, lineWidth: 1.5)
-                    )
-                }
-                .buttonStyle(.plain)
-                .disabled(isToggling)
-                .opacity(isToggling ? 0.65 : 1)
-                .sensoryFeedback(.impact(weight: .medium), trigger: activeSleep.id)
-            }
-        } else {
             Button(action: onToggleSleep) {
-                HStack(spacing: 8) {
-                    Image(systemName: "moon.fill")
+                HStack(spacing: 7) {
+                    Image(systemName: "sunrise.fill")
                         .font(isMultiBaby ? .subheadline.weight(.semibold) : .title3.weight(.semibold))
-                    Text("Start Sleep")
+                    Text("Wake Up")
                         .font(buttonFont)
                 }
-                .foregroundStyle(SlumberTheme.background)
+                .foregroundStyle(accent.color)
                 .frame(maxWidth: .infinity)
                 .frame(minHeight: buttonHeight)
                 .background(
                     RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                        .fill(accent.color)
+                        .fill(accent.tint)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                        .strokeBorder(accent.border, lineWidth: 1.5)
                 )
             }
             .buttonStyle(.plain)
             .disabled(isToggling)
             .opacity(isToggling ? 0.65 : 1)
-            .sensoryFeedback(.impact(weight: .medium), trigger: activeSleep?.id)
+            .sensoryFeedback(.impact(weight: .medium), trigger: activeSleep.id)
+        } else {
+            TimelineView(.periodic(from: .now, by: 60)) { context in
+                VStack(spacing: isMultiBaby ? 8 : 10) {
+                    Button(action: onToggleSleep) {
+                        HStack(spacing: 8) {
+                            Image(systemName: "moon.fill")
+                                .font(isMultiBaby ? .subheadline.weight(.semibold) : .title3.weight(.semibold))
+                            Text("Start Sleep")
+                                .font(buttonFont)
+                        }
+                        .foregroundStyle(SlumberTheme.background)
+                        .frame(maxWidth: .infinity)
+                        .frame(minHeight: buttonHeight)
+                        .background(
+                            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                                .fill(accent.color)
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(isToggling)
+                    .opacity(isToggling ? 0.65 : 1)
+                    .sensoryFeedback(.impact(weight: .medium), trigger: activeSleep?.id)
+
+                    if let lastCompletedSleep, lastCompletedSleep.canResumeSleep(at: context.date) {
+                        Button(action: onResumeLastSleep) {
+                            HStack(spacing: 6) {
+                                Image(systemName: "arrow.uturn.backward.circle.fill")
+                                    .font(.caption.weight(.semibold))
+                                Text("Resume last sleep")
+                                    .font(isMultiBaby ? .caption.weight(.semibold) : .subheadline.weight(.semibold))
+                                if let endTime = lastCompletedSleep.endTime {
+                                    Text("· \(endTime.formatted(date: .omitted, time: .shortened))")
+                                        .font(isMultiBaby ? .caption : .subheadline)
+                                        .foregroundStyle(SlumberTheme.textSecondary)
+                                }
+                            }
+                            .foregroundStyle(accent.color)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, isMultiBaby ? 9 : 11)
+                            .background(
+                                RoundedRectangle(cornerRadius: isMultiBaby ? 12 : 14, style: .continuous)
+                                    .fill(SlumberTheme.elevatedControl)
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: isMultiBaby ? 12 : 14, style: .continuous)
+                                    .strokeBorder(accent.border, lineWidth: 1)
+                            )
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(isToggling)
+                        .opacity(isToggling ? 0.65 : 1)
+                        .sensoryFeedback(.impact(weight: .light), trigger: lastCompletedSleep.id)
+                    }
+                }
+            }
         }
     }
 
@@ -2152,7 +2154,7 @@ private struct EventHistoryRow: View {
 
                     if event.isActive {
                         let badgeColor = event.type == .pump ? QuickTrackerPalette.pump : accent.color
-                        Text(event.isPaused ? "PAUSED" : "LIVE")
+                        Text("LIVE")
                             .font(.caption2.weight(.bold))
                             .foregroundStyle(badgeColor)
                             .padding(.horizontal, 6)
@@ -2225,7 +2227,7 @@ private struct EventHistoryRow: View {
                 Circle()
                     .fill(accent.tint)
                     .frame(width: 42, height: 42)
-                Image(systemName: event.isPaused ? "pause.circle.fill" : (event.isActive ? "moon.zzz.fill" : "moon.fill"))
+                Image(systemName: event.isActive ? "moon.zzz.fill" : "moon.fill")
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(accent.color)
             }
@@ -2272,9 +2274,7 @@ private struct EventHistoryRow: View {
                 let end = endTime.formatted(date: .omitted, time: .shortened)
                 return "\(start) – \(end)"
             }
-            return event.isPaused
-                ? String(localized: "\(start) – Paused")
-                : String(localized: "\(start) – Ongoing")
+            return String(localized: "\(start) – Ongoing")
 
         case .diaper:
             return (event.diaperKind ?? .wet).historyTitle
@@ -2305,6 +2305,10 @@ private struct EventHistoryRow: View {
 
         switch event.type {
         case .sleep:
+            let pausedDuration = event.effectivePausedDuration
+            if pausedDuration >= 60 {
+                return String(localized: "\(day) · \(SleepFormatting.formatDuration(pausedDuration)) awake")
+            }
             return day
 
         case .diaper, .nursing, .bottle:
