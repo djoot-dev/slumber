@@ -304,7 +304,7 @@ final class TrackingManager {
     @discardableResult
     func resumeLatestSleep(
         for babyID: UUID? = nil,
-        maxGap: TimeInterval = 30 * 60,
+        maxGap: TimeInterval = 60 * 60,
         at now: Date = Date()
     ) async throws -> TrackingEvent? {
         let targetBaby = try resolveBaby(id: babyID)

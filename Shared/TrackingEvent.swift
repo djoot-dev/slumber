@@ -150,7 +150,7 @@ final class TrackingEvent {
     }
 
     /// Whether a completed sleep event can be resumed within `maxGap` seconds of ending.
-    func canResumeSleep(at referenceDate: Date = Date(), maxGap: TimeInterval = 30 * 60) -> Bool {
+    func canResumeSleep(at referenceDate: Date = Date(), maxGap: TimeInterval = 60 * 60) -> Bool {
         guard type == .sleep, let endTime else { return false }
         let elapsed = referenceDate.timeIntervalSince(endTime)
         return elapsed >= 0 && elapsed <= maxGap
