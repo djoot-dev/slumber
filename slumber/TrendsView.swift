@@ -407,6 +407,10 @@ struct TrendsView: View {
                 legendView
             }
 
+            let maxDailyHours = summary.dailyTotals.map(\.totalHours).max() ?? 0
+            let yAxisStride: Double = maxDailyHours <= 4 ? 1 : (maxDailyHours <= 8 ? 2 : (maxDailyHours <= 16 ? 4 : 6))
+            let yAxisMax: Double = max(4, ceil(maxDailyHours / yAxisStride) * yAxisStride)
+
             Chart {
                 ForEach(summary.dailySegments) { segment in
                     BarMark(
@@ -429,6 +433,7 @@ struct TrendsView: View {
                 SleepTimeOfDay.day: SlumberTheme.amber.opacity(0.42),
             ])
             .chartLegend(.hidden)
+            .chartYScale(domain: 0...yAxisMax)
             .chartXSelection(value: $selectedDay)
             .chartXAxis {
                 AxisMarks(values: .stride(by: .day, count: xAxisStride)) { value in
@@ -442,12 +447,12 @@ struct TrendsView: View {
                 }
             }
             .chartYAxis {
-                AxisMarks(position: .leading, values: .automatic(desiredCount: 4)) { value in
+                AxisMarks(position: .leading, values: .stride(by: yAxisStride)) { value in
                     AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5))
                         .foregroundStyle(SlumberTheme.cardBorder)
                     if let hours = value.as(Double.self) {
                         AxisValueLabel {
-                            Text("\(Int(hours))h")
+                            Text("\(Int(hours.rounded()))h")
                                 .font(.caption2)
                                 .foregroundStyle(SlumberTheme.textSecondary)
                         }

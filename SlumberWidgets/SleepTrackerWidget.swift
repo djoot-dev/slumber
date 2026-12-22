@@ -511,7 +511,7 @@ struct SleepTrackerWidgetEntryView: View {
                     sleepTimerText(for: snapshot)
                         .font(.headline.monospacedDigit())
                 } else {
-                    Text(awakeSummaryText(for: snapshot))
+                    awakeTimerText(for: snapshot, showAwakeLabel: !snapshot.hasCustomName && entry.babies.count <= 1)
                         .font(.caption.weight(.semibold))
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
@@ -538,6 +538,27 @@ struct SleepTrackerWidgetEntryView: View {
     private func sleepTimerText(for snapshot: BabySleepSnapshot) -> some View {
         if let timerStart = snapshot.effectiveTimerStartDate ?? snapshot.activeSleepStart {
             Text(timerStart, style: .timer)
+        }
+    }
+
+    @ViewBuilder
+    private func awakeTimerText(for snapshot: BabySleepSnapshot, showAwakeLabel: Bool) -> some View {
+        if let lastSleepEnd = snapshot.lastSleepEnd,
+           !SleepPredictionEngine.isAwakeDurationStale(since: lastSleepEnd, at: entry.date) {
+            let staleDate = lastSleepEnd.addingTimeInterval(SleepPredictionEngine.staleAwakeThreshold)
+            let timerRange = lastSleepEnd...max(lastSleepEnd, staleDate)
+            if showAwakeLabel {
+                HStack(spacing: 3) {
+                    Text("Awake")
+                    Text(timerInterval: timerRange, countsDown: false)
+                        .monospacedDigit()
+                }
+            } else {
+                Text(timerInterval: timerRange, countsDown: false)
+                    .monospacedDigit()
+            }
+        } else {
+            Text("Ready to track")
         }
     }
 
