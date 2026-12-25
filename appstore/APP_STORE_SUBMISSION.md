@@ -178,19 +178,24 @@ Let me know if you need anything else!
 
 ---
 
-## 6. App Store Screenshots (`iPhone 6.9" Display`)
+## 6. App Store Screenshots (`iPhone 6.9" Display` & `iPhone 6.3" Display`)
 
-Upload these 5 opaque RGB PNGs (`1320 × 2868`, no alpha channel) in order under **Previews and Screenshots → iPhone 6.9" Display** (App Store Connect automatically scales them for 6.7" and 6.5" displays):
+Upload these 6 opaque RGB PNGs (`1320 × 2868`, no alpha channel) in order under **Previews and Screenshots → iPhone 6.9" Display** (scaled `1206 × 2622` copies are also generated in `appstore/framed-1206x2622/`):
 
 1. `appstore/framed/01-one-tap-tracking.png` — *Track every nap in one tap* (Active sleep timer + night-friendly OLED design)
-2. `appstore/framed/02-smart-predictions.png` — *Know when the next sleep is coming* (Awake state + Learned wake-window prediction)
-3. `appstore/framed/03-trends-rhythm.png` — *See sleep patterns at a glance* (7D/14D/30D Trends + Daily Sleep + 24-Hour Rhythm)
-4. `appstore/framed/04-multi-baby.png` — *Track every baby side by side* (Multi-baby Maya & Leo cards with OLED-safe colors)
-5. `appstore/framed/05-baby-profile.png` — *Tailored to your baby's age* (Baby Profile, color picker & birth date baseline)
+2. `appstore/framed/02-smart-predictions.png` — *Know when the next sleep is coming* (Awake state + Learned wake-window prediction & alert bell)
+3. `appstore/framed/03-quick-trackers.png` — *Diapers, feeds & pumping in one tap* (Opt-in quick trackers + Today's Summary)
+4. `appstore/framed/04-trends-rhythm.png` — *See sleep & feed patterns at a glance* (Sleep/Feeding/Diaper tabs + Daily Sleep + 24-Hour Rhythm with feed dots)
+5. `appstore/framed/05-multi-baby.png` — *Track every baby side by side* (Multi-baby Maya & Leo cards with OLED-safe colors)
+6. `appstore/framed/06-baby-profile.png` — *Tailored to your baby's age* (Baby Profile, color picker & birth date baseline)
+
+Creative banners (`appstore/creative/`):
+- `appstore/creative/product-page-header-3840x1646.png`
+- `appstore/creative/search-results-3840x2560.png`
 
 > **Regenerating screenshots later:**
 > 1. Build Debug for `iPhone 18 Pro Max` simulator, then run `bash appstore/capture_screenshots.sh`.
-> 2. Edit headlines/subtitles in `appstore/frame_screenshots.swift` if desired, then run `swift appstore/frame_screenshots.swift appstore`.
+> 2. Edit headlines/subtitles in `appstore/frame_screenshots.swift` if desired, then run `swift appstore/frame_screenshots.swift appstore && swift appstore/generate_creative_assets.swift appstore`.
 > *(The demo data seeder in `slumber/ScreenshotMode.swift` is wrapped in `#if DEBUG` and never ships in Release/App Store builds.)*
 
 ---
