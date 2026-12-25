@@ -33,8 +33,8 @@ capture() {
   local filename="$2"
   echo "Capturing $screen -> $filename..."
   xcrun simctl terminate "$UDID" "$BUNDLE_ID" 2>/dev/null || true
-  xcrun simctl launch "$UDID" "$BUNDLE_ID" -screenshot-screen "$screen"
-  sleep 3.5
+  SIMCTL_CHILD_SCREENSHOT_SCREEN="$screen" xcrun simctl launch "$UDID" "$BUNDLE_ID" -screenshot-screen "$screen"
+  sleep 4.5
   xcrun simctl io "$UDID" screenshot "$OUT_DIR/$filename"
 }
 

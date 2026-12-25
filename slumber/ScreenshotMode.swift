@@ -12,6 +12,10 @@ enum ScreenshotScreen: String {
     case profile = "profile"
 
     static var current: ScreenshotScreen? {
+        if let env = ProcessInfo.processInfo.environment["SCREENSHOT_SCREEN"],
+           let screen = ScreenshotScreen(rawValue: env) {
+            return screen
+        }
         let args = ProcessInfo.processInfo.arguments
         guard let idx = args.firstIndex(of: "-screenshot-screen"),
               idx + 1 < args.count else {
@@ -25,7 +29,11 @@ enum ScreenshotScreen: String {
 enum ScreenshotDataSeeder {
     static func makeContainer(for screen: ScreenshotScreen) -> ModelContainer {
         let schema = Schema([Baby.self, TrackingEvent.self])
-        let config = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)
+        let config = ModelConfiguration(
+            schema: schema,
+            isStoredInMemoryOnly: true,
+            cloudKitDatabase: .none
+        )
         let container: ModelContainer
         do {
             container = try ModelContainer(for: schema, configurations: [config])
