@@ -84,6 +84,10 @@ struct BabyProfileSheet: View {
                     if !isAddingNew, let baby = selectedBaby, babies.count > 1 || !baby.isOwnedByCurrentUser {
                         deleteBabyButton
                     }
+
+                    if !isAddingNew {
+                        appVersionFooter
+                    }
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 12)
@@ -853,6 +857,28 @@ struct BabyProfileSheet: View {
             )
         }
         .buttonStyle(.plain)
+    }
+
+    private var appVersionText: String? {
+        let info = Bundle.main.infoDictionary
+        guard let version = info?["CFBundleShortVersionString"] as? String, !version.isEmpty else {
+            return nil
+        }
+        if let build = info?["CFBundleVersion"] as? String, !build.isEmpty {
+            return String(localized: "Version \(version) (\(build))")
+        }
+        return String(localized: "Version \(version)")
+    }
+
+    @ViewBuilder
+    private var appVersionFooter: some View {
+        if let versionText = appVersionText {
+            Text(versionText)
+                .font(.caption)
+                .foregroundStyle(SlumberTheme.textSecondary.opacity(0.7))
+                .frame(maxWidth: .infinity)
+                .padding(.top, 4)
+        }
     }
 
     // MARK: - State Helpers
