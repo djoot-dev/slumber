@@ -3316,12 +3316,32 @@
         }
       }
     },
+    "The share was accepted, but no baby profile was found in iCloud yet. Ask the owner to open Slumber and try again in a moment." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delingen blev accepteret, men der blev endnu ikke fundet nogen babyprofil i iCloud. Bed ejeren om at åbne Slumber og prøve igen om et øjeblik."
+          }
+        }
+      }
+    },
     "This baby is already shared with you." : {
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Denne baby er allerede delt med dig."
+          }
+        }
+      }
+    },
+    "This share is already accepted, but no baby profile was found in iCloud yet. Ask the owner to open Slumber and try again in a moment." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Denne deling er allerede accepteret, men der blev endnu ikke fundet nogen babyprofil i iCloud. Bed ejeren om at åbne Slumber og prøve igen om et øjeblik."
           }
         }
       }
@@ -3356,12 +3376,12 @@
         }
       }
     },
-    "This removes this shared baby from your device without deleting the owner's sleep history." : {
+    "This leaves the iCloud share and removes this baby from your device without deleting the owner's sleep history. You'll need a new invite from the owner to rejoin." : {
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dette fjerner den delte baby fra din enhed uden at slette ejerens søvnhistorik."
+            "value" : "Dette forlader iCloud-delingen og fjerner babyen fra din enhed uden at slette ejerens søvnhistorik. Du skal bruge en ny invitation fra ejeren for at deltage igen."
           }
         }
       }

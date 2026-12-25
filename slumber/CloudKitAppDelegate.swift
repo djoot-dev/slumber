@@ -45,7 +45,7 @@ final class SlumberAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificat
         didReceiveRemoteNotification userInfo: [AnyHashable: Any]
     ) async -> UIBackgroundFetchResult {
         if CKNotification(fromRemoteNotificationDictionary: userInfo) != nil {
-            await CloudKitSyncManager.shared.fetchAllRemoteChanges()
+            await CloudKitSyncManager.shared.handleRemoteNotification()
             return .newData
         }
         return .noData

@@ -2,6 +2,7 @@ import ActivityKit
 import CloudKit
 import Foundation
 import Observation
+import os
 import SwiftData
 import WidgetKit
 
@@ -30,6 +31,8 @@ final class CloudKitSyncManager {
     static let shared = CloudKitSyncManager()
 
     static let containerIdentifier = "iCloud.com.djoot-dev.slumber"
+
+    private let logger = Logger(subsystem: "com.djoot-dev.slumber", category: "CloudKitSync")
 
     private static let privateStateKey = "slumber.cloudkit.privateEngineState"
     private static let sharedStateKey = "slumber.cloudkit.sharedEngineState"
@@ -74,11 +77,22 @@ final class CloudKitSyncManager {
     private var sharedDelegateBridge: SyncEngineDelegateBridge?
     private var localChangeObserver: NSObjectProtocol?
     private var isStarted = false
+    private var activeSyncCount = 0
 
     private(set) var iCloudAccountAvailable = false
     private(set) var isSyncing = false
     var shareStatusBannerMessage: String?
     var shareErrorMessage: String?
+
+    private func beginSync() {
+        activeSyncCount += 1
+        isSyncing = true
+    }
+
+    private func endSync() {
+        activeSyncCount = max(0, activeSyncCount - 1)
+        isSyncing = activeSyncCount > 0
+    }
 
     private var modelContext: ModelContext {
         SharedModelContainer.shared.container.mainContext
@@ -90,7 +104,8 @@ final class CloudKitSyncManager {
 
     // MARK: - Lifecycle
 
-    func start() {
+    /// Initializes the CloudKit sync engines and local-change observer without spawning an extra sync task.
+    private func ensureEnginesInitialized() {
         guard !isStarted else { return }
         isStarted = true
 
@@ -122,6 +137,11 @@ final class CloudKitSyncManager {
                 await self?.enqueueLocalChangesAndSync()
             }
         }
+    }
+
+    func start() {
+        guard !isStarted else { return }
+        ensureEnginesInitialized()
 
         Task {
             await refreshAccountStatus()
@@ -139,6 +159,47 @@ final class CloudKitSyncManager {
             await refreshAccountStatus()
             await enqueueLocalChangesAndSync()
             await fetchAllRemoteChanges()
+        }
+    }
+
+    func handleRemoteNotification() async {
+        ensureEnginesInitialized()
+        await refreshAccountStatus()
+        guard iCloudAccountAvailable else { return }
+        await enqueueLocalChangesAndSync()
+        await fetchAllRemoteChanges()
+    }
+
+    /// Performs a full two-way sync including direct zone fetches for shared babies so pull-to-refresh
+    /// recovers even if an incremental `CKSyncEngine` change token fell behind.
+    func forceFullSync() async {
+        ensureEnginesInitialized()
+        await refreshAccountStatus()
+        guard iCloudAccountAvailable else { return }
+
+        beginSync()
+        defer { endSync() }
+
+        await enqueueLocalChangesAndSync()
+        await fetchAllRemoteChanges()
+
+        let babies = (try? modelContext.fetch(FetchDescriptor<Baby>())) ?? []
+        var didRemoveRevoked = false
+        for baby in babies where !baby.isOwnedByCurrentUser {
+            let zID = zoneID(for: baby)
+            do {
+                _ = try await fetchSharedZoneRecordsDirectly(zoneID: zID)
+            } catch let error as CKError where error.code == .zoneNotFound || error.code == .userDeletedZone {
+                if removeLocalBaby(for: zID) {
+                    didRemoveRevoked = true
+                }
+            } catch {
+                logger.error("Direct shared zone refresh failed for \(zID.zoneName, privacy: .public): \(error.localizedDescription, privacy: .public)")
+            }
+        }
+        if didRemoveRevoked {
+            try? modelContext.save()
+            reloadSystemExtensions()
         }
     }
 
@@ -208,7 +269,7 @@ final class CloudKitSyncManager {
 
     /// Accepts an incoming CloudKit share invitation and pulls the shared baby into SwiftData.
     func acceptShare(metadata: CKShare.Metadata) async {
-        start()
+        ensureEnginesInitialized()
         await refreshAccountStatus()
 
         guard iCloudAccountAvailable else {
@@ -216,17 +277,44 @@ final class CloudKitSyncManager {
             return
         }
 
-        isSyncing = true
-        defer { isSyncing = false }
+        beginSync()
+        defer { endSync() }
 
         do {
-            _ = try await container.accept(metadata)
-            try await sharedEngine?.fetchChanges()
-            shareStatusBannerMessage = String(localized: "Shared baby added to Slumber.")
+            let acceptedShare = try await container.accept(metadata)
+            let zoneID = acceptedShare.recordID.zoneID
+            clearPendingLeaveDeletion(for: zoneID)
+            let fetched = try await fetchSharedZoneWithRetry(zoneID: zoneID)
+            do {
+                try await sharedEngine?.fetchChanges(
+                    CKSyncEngine.FetchChangesOptions(scope: .zoneIDs([zoneID]))
+                )
+            } catch {
+                logger.error("sharedEngine fetchChanges after acceptShare failed: \(error.localizedDescription, privacy: .public)")
+            }
+            if fetched || hasLocalBaby(for: zoneID) {
+                shareStatusBannerMessage = String(localized: "Shared baby added to Slumber.")
+            } else {
+                shareErrorMessage = String(localized: "The share was accepted, but no baby profile was found in iCloud yet. Ask the owner to open Slumber and try again in a moment.")
+            }
         } catch let error as CKError where error.code == .alreadyShared {
-            try? await sharedEngine?.fetchChanges()
-            shareStatusBannerMessage = String(localized: "This baby is already shared with you.")
+            let zoneID = metadata.share.recordID.zoneID
+            clearPendingLeaveDeletion(for: zoneID)
+            let fetched = (try? await fetchSharedZoneWithRetry(zoneID: zoneID)) ?? false
+            do {
+                try await sharedEngine?.fetchChanges(
+                    CKSyncEngine.FetchChangesOptions(scope: .zoneIDs([zoneID]))
+                )
+            } catch {
+                logger.error("sharedEngine fetchChanges after alreadyShared failed: \(error.localizedDescription, privacy: .public)")
+            }
+            if fetched || hasLocalBaby(for: zoneID) {
+                shareStatusBannerMessage = String(localized: "This baby is already shared with you.")
+            } else {
+                shareErrorMessage = String(localized: "This share is already accepted, but no baby profile was found in iCloud yet. Ask the owner to open Slumber and try again in a moment.")
+            }
         } catch {
+            logger.error("acceptShare failed: \(error.localizedDescription, privacy: .public)")
             shareErrorMessage = String(localized: "Couldn't accept baby share: \(error.localizedDescription)")
         }
     }
@@ -339,20 +427,106 @@ final class CloudKitSyncManager {
         }
 
         if !privateZoneCreates.isEmpty || !privateRecordSaves.isEmpty || !processedDeletions.isEmpty {
-            try? await privateEngine?.sendChanges()
+            do {
+                try await privateEngine?.sendChanges()
+            } catch {
+                logger.error("privateEngine sendChanges failed: \(error.localizedDescription, privacy: .public)")
+            }
         }
         if !sharedRecordSaves.isEmpty || !processedDeletions.isEmpty {
-            try? await sharedEngine?.sendChanges()
+            do {
+                try await sharedEngine?.sendChanges()
+            } catch {
+                logger.error("sharedEngine sendChanges failed: \(error.localizedDescription, privacy: .public)")
+            }
         }
     }
 
     func fetchAllRemoteChanges() async {
         guard isStarted, iCloudAccountAvailable else { return }
-        isSyncing = true
-        defer { isSyncing = false }
+        beginSync()
+        defer { endSync() }
 
-        try? await privateEngine?.fetchChanges()
-        try? await sharedEngine?.fetchChanges()
+        do {
+            try await privateEngine?.fetchChanges()
+        } catch {
+            logger.error("privateEngine fetchChanges failed: \(error.localizedDescription, privacy: .public)")
+        }
+
+        var sharedFetchFailed = false
+        do {
+            try await sharedEngine?.fetchChanges()
+        } catch {
+            sharedFetchFailed = true
+            logger.error("sharedEngine fetchChanges failed: \(error.localizedDescription, privacy: .public)")
+        }
+
+        // Explicitly fetch all known local zones as well: CloudKit's sharedCloudDatabase
+        // database-level change token can miss record updates inside already-accepted shared zones.
+        let babies = (try? modelContext.fetch(FetchDescriptor<Baby>())) ?? []
+        let ownedZoneIDs = babies
+            .filter { $0.isOwnedByCurrentUser && (!$0.isUntouchedPlaceholder || $0.isSharedWithOthers) }
+            .map { zoneID(for: $0) }
+        let sharedZoneIDs = babies
+            .filter { !$0.isOwnedByCurrentUser }
+            .map { zoneID(for: $0) }
+
+        if !ownedZoneIDs.isEmpty {
+            do {
+                try await privateEngine?.fetchChanges(
+                    CKSyncEngine.FetchChangesOptions(scope: .zoneIDs(ownedZoneIDs))
+                )
+            } catch {
+                logger.error("privateEngine zone fetchChanges failed: \(error.localizedDescription, privacy: .public)")
+            }
+        }
+
+        if !sharedZoneIDs.isEmpty {
+            do {
+                try await sharedEngine?.fetchChanges(
+                    CKSyncEngine.FetchChangesOptions(scope: .zoneIDs(sharedZoneIDs))
+                )
+            } catch {
+                sharedFetchFailed = true
+                logger.error("sharedEngine zone fetchChanges failed: \(error.localizedDescription, privacy: .public)")
+            }
+        }
+
+        if sharedFetchFailed {
+            var didRemoveRevoked = false
+            for zID in sharedZoneIDs {
+                do {
+                    _ = try await fetchSharedZoneRecordsDirectly(zoneID: zID)
+                } catch let error as CKError where error.code == .zoneNotFound || error.code == .userDeletedZone {
+                    if removeLocalBaby(for: zID) {
+                        didRemoveRevoked = true
+                    }
+                } catch {
+                    logger.error("Fallback direct shared zone fetch failed for \(zID.zoneName, privacy: .public): \(error.localizedDescription, privacy: .public)")
+                }
+            }
+            if didRemoveRevoked {
+                try? modelContext.save()
+                reloadSystemExtensions()
+            }
+        }
+
+        // Discover any shared zones in iCloud that are not yet present locally (e.g. accepted on another device).
+        let pendingLeaves = Set(
+            CloudSyncChangeQueue.loadAll()
+                .filter { $0.kind == .leaveSharedBabyZone }
+                .map(\.zoneName)
+        )
+        let localSharedZoneNames = Set(sharedZoneIDs.map(\.zoneName))
+        if let remoteSharedZones = try? await container.sharedCloudDatabase.allRecordZones() {
+            for zone in remoteSharedZones where !localSharedZoneNames.contains(zone.zoneID.zoneName) && !pendingLeaves.contains(zone.zoneID.zoneName) {
+                do {
+                    _ = try await fetchSharedZoneRecordsDirectly(zoneID: zone.zoneID)
+                } catch {
+                    logger.error("Direct fetch for newly discovered shared zone \(zone.zoneID.zoneName, privacy: .public) failed: \(error.localizedDescription, privacy: .public)")
+                }
+            }
+        }
     }
 
     // MARK: - CKSyncEngine Event Handling
@@ -425,6 +599,7 @@ final class CloudKitSyncManager {
 
         case .sentRecordZoneChanges(let sentChanges):
             var didMutate = false
+            var didApplyRemoteChange = false
             for savedRecord in sentChanges.savedRecords {
                 if markLocalRecordSynced(savedRecord) {
                     didMutate = true
@@ -432,12 +607,22 @@ final class CloudKitSyncManager {
             }
 
             for failedSave in sentChanges.failedRecordSaves {
+                logger.error("Failed to save record \(failedSave.record.recordID.recordName, privacy: .public) in \(scope == .private ? "private" : "shared", privacy: .public) DB: \(failedSave.error.localizedDescription, privacy: .public) (code \(failedSave.error.code.rawValue))")
                 switch failedSave.error.code {
                 case .serverRecordChanged:
                     if let serverRecord = failedSave.error.serverRecord {
-                        if applyRemoteRecord(serverRecord, scope: scope) {
+                        let resolution = resolveServerRecordConflict(serverRecord, scope: scope, syncEngine: syncEngine)
+                        if resolution.didMutate {
                             didMutate = true
                         }
+                        if resolution.didApplyRemote {
+                            didApplyRemoteChange = true
+                        }
+                    }
+                case .unknownItem:
+                    if clearLocalSystemFields(for: failedSave.record.recordID) {
+                        didMutate = true
+                        syncEngine.state.add(pendingRecordZoneChanges: [.saveRecord(failedSave.record.recordID)])
                     }
                 case .zoneNotFound:
                     if scope == .private {
@@ -445,13 +630,21 @@ final class CloudKitSyncManager {
                         syncEngine.state.add(pendingDatabaseChanges: [.saveZone(zone)])
                         syncEngine.state.add(pendingRecordZoneChanges: [.saveRecord(failedSave.record.recordID)])
                     }
+                case .batchRequestFailed:
+                    syncEngine.state.add(pendingRecordZoneChanges: [.saveRecord(failedSave.record.recordID)])
                 default:
                     break
                 }
             }
 
+            if didApplyRemoteChange {
+                reconcileDuplicateActiveSleeps()
+            }
             if didMutate {
                 try? modelContext.save()
+            }
+            if didApplyRemoteChange {
+                reloadSystemExtensions()
             }
 
         case .sentDatabaseChanges, .willFetchChanges, .willFetchRecordZoneChanges,
@@ -472,9 +665,18 @@ final class CloudKitSyncManager {
         let pendingChanges = syncEngine.state.pendingRecordZoneChanges.filter { changeScope.contains($0) }
         guard !pendingChanges.isEmpty else { return nil }
 
-        return await CKSyncEngine.RecordZoneChangeBatch(pendingChanges: pendingChanges) { recordID in
-            await self.makeCKRecord(for: recordID)
+        var missingRecordIDs: [CKRecord.ID] = []
+        let batch = await CKSyncEngine.RecordZoneChangeBatch(pendingChanges: pendingChanges) { recordID in
+            if let record = await self.makeCKRecord(for: recordID) {
+                return record
+            }
+            missingRecordIDs.append(recordID)
+            return nil
         }
+        if !missingRecordIDs.isEmpty {
+            syncEngine.state.remove(pendingRecordZoneChanges: missingRecordIDs.map { .saveRecord($0) })
+        }
+        return batch
     }
 
     // MARK: - Record Serialization
@@ -544,24 +746,163 @@ final class CloudKitSyncManager {
     }
 
     private func uploadBabyAndEventsDirectly(baby: Baby, zoneID: CKRecordZone.ID) async throws {
-        var recordsToSave: [CKRecord] = [makeBabyCKRecord(for: baby, zoneID: zoneID)]
-        for event in baby.events ?? [] {
-            recordsToSave.append(makeEventCKRecord(for: event, baby: baby, zoneID: zoneID))
-        }
-
-        let (saveResults, _) = try await container.privateCloudDatabase.modifyRecords(
-            saving: recordsToSave,
+        // 1. Save the Baby record first so event `babyRef` references always resolve cleanly,
+        //    resolving `.serverRecordChanged` if a co-parent updated the baby remotely.
+        let babyRecord = makeBabyCKRecord(for: baby, zoneID: zoneID)
+        let (babySaveResults, _) = try await container.privateCloudDatabase.modifyRecords(
+            saving: [babyRecord],
             deleting: [],
             savePolicy: .changedKeys,
             atomically: false
         )
 
-        for (_, result) in saveResults {
-            if case .success(let savedRecord) = result {
+        if let babyResult = babySaveResults[babyRecord.recordID] {
+            switch babyResult {
+            case .success(let savedRecord):
                 _ = markLocalRecordSynced(savedRecord)
+            case .failure(let error):
+                if let ckError = error as? CKError,
+                   ckError.code == .serverRecordChanged,
+                   let serverRecord = ckError.serverRecord {
+                    let remoteUpdatedAt = (serverRecord[BabyField.updatedAt] as? Date) ?? serverRecord.modificationDate ?? .distantPast
+                    if baby.needsCloudSync && baby.updatedAt > remoteUpdatedAt {
+                        baby.cloudSystemFields = encodeSystemFields(of: serverRecord)
+                        let retryRecord = makeBabyCKRecord(for: baby, zoneID: zoneID)
+                        let savedRetry = try await container.privateCloudDatabase.save(retryRecord)
+                        _ = markLocalRecordSynced(savedRetry)
+                    } else {
+                        _ = applyRemoteRecord(serverRecord, scope: .private)
+                    }
+                } else {
+                    try? modelContext.save()
+                    throw error
+                }
             }
         }
         try? modelContext.save()
+
+        // 2. Upload events in chunks of 300 to stay safely below CloudKit's 400-record per-request limit.
+        let eventRecords = (baby.events ?? []).map { makeEventCKRecord(for: $0, baby: baby, zoneID: zoneID) }
+        guard !eventRecords.isEmpty else { return }
+
+        let batchSize = 300
+        for startIndex in stride(from: 0, to: eventRecords.count, by: batchSize) {
+            let endIndex = min(startIndex + batchSize, eventRecords.count)
+            let chunk = Array(eventRecords[startIndex..<endIndex])
+            let (saveResults, _) = try await container.privateCloudDatabase.modifyRecords(
+                saving: chunk,
+                deleting: [],
+                savePolicy: .changedKeys,
+                atomically: false
+            )
+            for (_, result) in saveResults {
+                if case .success(let savedRecord) = result {
+                    _ = markLocalRecordSynced(savedRecord)
+                }
+            }
+        }
+        try? modelContext.save()
+    }
+
+    private func fetchSharedZoneWithRetry(zoneID: CKRecordZone.ID) async throws -> Bool {
+        let retryDelays: [Duration] = [.seconds(1), .seconds(2)]
+
+        for attempt in 0...retryDelays.count {
+            do {
+                if try await fetchSharedZoneRecordsDirectly(zoneID: zoneID) {
+                    return true
+                }
+            } catch let error as CKError where error.code == .zoneNotFound && attempt < retryDelays.count {
+                // CloudKit can take a moment to make a newly accepted share zone visible.
+            } catch {
+                if attempt == retryDelays.count {
+                    throw error
+                }
+            }
+
+            if attempt < retryDelays.count {
+                try? await Task.sleep(for: retryDelays[attempt])
+            }
+        }
+
+        return hasLocalBaby(for: zoneID)
+    }
+
+    /// Fetches all live records for a specific shared zone directly from CloudKit so accepting a share
+    /// or recovering from a fallen-behind change token reconciles additions, edits, and remote deletions.
+    private func fetchSharedZoneRecordsDirectly(zoneID: CKRecordZone.ID) async throws -> Bool {
+        var changeToken: CKServerChangeToken?
+        var fetchedRecords: [CKRecord] = []
+        var deletedRecords: [(recordID: CKRecord.ID, recordType: CKRecord.RecordType)] = []
+        var moreComing = true
+
+        while moreComing {
+            let page = try await container.sharedCloudDatabase.recordZoneChanges(
+                inZoneWith: zoneID,
+                since: changeToken
+            )
+            for (_, result) in page.modificationResultsByID {
+                if case .success(let modification) = result {
+                    fetchedRecords.append(modification.record)
+                }
+            }
+            for deletion in page.deletions {
+                deletedRecords.append((deletion.recordID, deletion.recordType))
+            }
+            changeToken = page.changeToken
+            moreComing = page.moreComing
+        }
+
+        let sortedRecords = fetchedRecords.sorted { lhs, rhs in
+            if lhs.recordType == rhs.recordType { return false }
+            return lhs.recordType == RecordType.baby
+        }
+
+        var didMutate = false
+        for record in sortedRecords {
+            if applyRemoteRecord(record, scope: .shared) {
+                didMutate = true
+            }
+        }
+
+        for deletion in deletedRecords {
+            if applyRemoteDeletion(recordID: deletion.recordID, recordType: deletion.recordType) {
+                didMutate = true
+            }
+        }
+
+        // Because we fetched a full snapshot (`since: nil`), prune any local events for this shared baby
+        // that no longer exist on the server and do not have pending local edits.
+        let fetchedBabyRecord = sortedRecords.contains(where: { $0.recordType == RecordType.baby })
+        if fetchedBabyRecord {
+            let remoteEventIDs = Set(
+                sortedRecords.compactMap { record -> UUID? in
+                    guard record.recordType == RecordType.trackingEvent,
+                          let idString = record[EventField.eventID] as? String else { return nil }
+                    return UUID(uuidString: idString)
+                }
+            )
+            let babies = (try? modelContext.fetch(FetchDescriptor<Baby>())) ?? []
+            if let localBaby = babies.first(where: { $0.resolvedCloudZoneName == zoneID.zoneName && !$0.isOwnedByCurrentUser }) {
+                for event in localBaby.events ?? [] where !remoteEventIDs.contains(event.id) && !event.needsCloudSync {
+                    modelContext.delete(event)
+                    didMutate = true
+                }
+            }
+        }
+
+        if didMutate {
+            reconcileDuplicateActiveSleeps()
+            try? modelContext.save()
+            reloadSystemExtensions()
+        }
+
+        return fetchedBabyRecord || hasLocalBaby(for: zoneID)
+    }
+
+    private func hasLocalBaby(for zoneID: CKRecordZone.ID) -> Bool {
+        let babies = (try? modelContext.fetch(FetchDescriptor<Baby>())) ?? []
+        return babies.contains(where: { $0.resolvedCloudZoneName == zoneID.zoneName })
     }
 
     // MARK: - Remote -> Local Application
@@ -573,7 +914,8 @@ final class CloudKitSyncManager {
             let babies = (try? modelContext.fetch(FetchDescriptor<Baby>())) ?? []
             if let match = babies.first(where: { $0.resolvedCloudZoneName == zoneName }) {
                 let share = record as? CKShare
-                match.isSharedWithOthers = (share?.participants.count ?? 0) > 1 || scope == .shared
+                let hasPublicAccess = (share?.publicPermission ?? .none) != .none
+                match.isSharedWithOthers = (share?.participants.count ?? 0) > 1 || hasPublicAccess || scope == .shared
                 return true
             }
             return false
@@ -796,7 +1138,10 @@ final class CloudKitSyncManager {
             let descriptor = FetchDescriptor<Baby>(predicate: #Predicate { $0.id == uuid })
             if let baby = try? modelContext.fetch(descriptor).first {
                 baby.cloudSystemFields = encodedFields
-                baby.needsCloudSync = false
+                let savedUpdatedAt = record[BabyField.updatedAt] as? Date
+                if savedUpdatedAt == nil || baby.updatedAt <= savedUpdatedAt!.addingTimeInterval(0.001) {
+                    baby.needsCloudSync = false
+                }
                 return true
             }
         } else if record.recordType == RecordType.trackingEvent,
@@ -805,7 +1150,10 @@ final class CloudKitSyncManager {
             let descriptor = FetchDescriptor<TrackingEvent>(predicate: #Predicate { $0.id == uuid })
             if let event = try? modelContext.fetch(descriptor).first {
                 event.cloudSystemFields = encodedFields
-                event.needsCloudSync = false
+                let savedUpdatedAt = record[EventField.updatedAt] as? Date
+                if savedUpdatedAt == nil || event.updatedAt <= savedUpdatedAt!.addingTimeInterval(0.001) {
+                    event.needsCloudSync = false
+                }
                 return true
             }
         }
@@ -845,12 +1193,100 @@ final class CloudKitSyncManager {
         }
     }
 
+    private func clearPendingLeaveDeletion(for zoneID: CKRecordZone.ID) {
+        let matching = CloudSyncChangeQueue.loadAll().filter {
+            $0.kind == .leaveSharedBabyZone && $0.zoneName == zoneID.zoneName
+        }
+        if !matching.isEmpty {
+            CloudSyncChangeQueue.remove(Set(matching))
+        }
+    }
+
+    /// Resolves a `.serverRecordChanged` save failure without getting stuck in a stale change-tag loop:
+    /// if local edits are newer, adopts the server record's system fields (latest `recordChangeTag`) and
+    /// re-enqueues the save; otherwise applies the newer remote record locally.
+    private func resolveServerRecordConflict(
+        _ serverRecord: CKRecord,
+        scope: CKDatabase.Scope,
+        syncEngine: CKSyncEngine
+    ) -> (didMutate: Bool, didApplyRemote: Bool) {
+        let encodedFields = encodeSystemFields(of: serverRecord)
+
+        if serverRecord.recordType == RecordType.baby,
+           let idString = serverRecord[BabyField.babyID] as? String,
+           let babyID = UUID(uuidString: idString) {
+            let remoteUpdatedAt = (serverRecord[BabyField.updatedAt] as? Date) ?? serverRecord.modificationDate ?? .distantPast
+            let descriptor = FetchDescriptor<Baby>(predicate: #Predicate { $0.id == babyID })
+            if let existing = try? modelContext.fetch(descriptor).first,
+               existing.needsCloudSync && existing.updatedAt > remoteUpdatedAt {
+                existing.cloudSystemFields = encodedFields
+                syncEngine.state.add(pendingRecordZoneChanges: [.saveRecord(serverRecord.recordID)])
+                return (true, false)
+            }
+        } else if serverRecord.recordType == RecordType.trackingEvent,
+                  let idString = serverRecord[EventField.eventID] as? String,
+                  let eventID = UUID(uuidString: idString) {
+            let remoteUpdatedAt = (serverRecord[EventField.updatedAt] as? Date) ?? serverRecord.modificationDate ?? .distantPast
+            let descriptor = FetchDescriptor<TrackingEvent>(predicate: #Predicate { $0.id == eventID })
+            if let existing = try? modelContext.fetch(descriptor).first,
+               existing.needsCloudSync && existing.updatedAt > remoteUpdatedAt {
+                existing.cloudSystemFields = encodedFields
+                syncEngine.state.add(pendingRecordZoneChanges: [.saveRecord(serverRecord.recordID)])
+                return (true, false)
+            }
+        }
+
+        let applied = applyRemoteRecord(serverRecord, scope: scope)
+        return (applied, applied)
+    }
+
+    private func clearLocalSystemFields(for recordID: CKRecord.ID) -> Bool {
+        if recordID.recordName.hasPrefix("baby-"),
+           let uuid = UUID(uuidString: String(recordID.recordName.dropFirst("baby-".count))) {
+            let descriptor = FetchDescriptor<Baby>(predicate: #Predicate { $0.id == uuid })
+            if let baby = try? modelContext.fetch(descriptor).first, baby.cloudSystemFields != nil {
+                baby.cloudSystemFields = nil
+                return true
+            }
+        } else if recordID.recordName.hasPrefix("event-"),
+                  let uuid = UUID(uuidString: String(recordID.recordName.dropFirst("event-".count))) {
+            let descriptor = FetchDescriptor<TrackingEvent>(predicate: #Predicate { $0.id == uuid })
+            if let event = try? modelContext.fetch(descriptor).first, event.cloudSystemFields != nil {
+                event.cloudSystemFields = nil
+                return true
+            }
+        }
+        return false
+    }
+
     private func reloadSystemExtensions() {
         WidgetCenter.shared.reloadAllTimelines()
         ControlCenter.shared.reloadAllControls()
         let context = modelContext
         Task {
+            await reconcileLiveActivities()
             await SleepNotificationManager.shared.rescheduleAll(in: context)
+        }
+    }
+
+    /// Ends any local Sleep or Pump Live Activities whose underlying event was stopped or deleted remotely.
+    private func reconcileLiveActivities() async {
+        let activeDescriptor = FetchDescriptor<TrackingEvent>(
+            predicate: #Predicate { $0.endTime == nil }
+        )
+        let activeEvents = (try? modelContext.fetch(activeDescriptor)) ?? []
+        let activeSleepIDs = Set(activeEvents.filter { $0.type == .sleep }.map(\.id))
+        let activePumpIDs = Set(activeEvents.filter { $0.type == .pump }.map(\.id))
+
+        for activity in Activity<SleepActivityAttributes>.activities {
+            if !activeSleepIDs.contains(activity.attributes.eventID) {
+                await activity.end(nil, dismissalPolicy: .immediate)
+            }
+        }
+        for activity in Activity<PumpActivityAttributes>.activities {
+            if !activePumpIDs.contains(activity.attributes.eventID) {
+                await activity.end(nil, dismissalPolicy: .immediate)
+            }
         }
     }
 }

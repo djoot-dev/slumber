@@ -252,6 +252,11 @@ struct ContentView: View {
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
             .environment(\.defaultMinListRowHeight, 1)
+            .refreshable {
+                await cloudSync.forceFullSync()
+                await refreshExternalChanges()
+                applyPendingPumpVolumes()
+            }
             .background(SlumberTheme.background.ignoresSafeArea())
             .navigationTitle("Slumber")
             .navigationBarTitleDisplayMode(.large)

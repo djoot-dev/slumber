@@ -32,7 +32,7 @@ struct CloudSharingSheet: UIViewControllerRepresentable {
     func makeUIViewController(context: Context) -> UICloudSharingController {
         let controller = UICloudSharingController(share: share, container: container)
         controller.delegate = context.coordinator
-        controller.availablePermissions = [.allowReadWrite, .allowPrivate]
+        controller.availablePermissions = [.allowReadWrite, .allowPrivate, .allowPublic]
         return controller
     }
 

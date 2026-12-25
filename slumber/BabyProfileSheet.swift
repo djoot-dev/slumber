@@ -81,7 +81,7 @@ struct BabyProfileSheet: View {
                         addAnotherBabyButton
                     }
 
-                    if !isAddingNew, babies.count > 1, selectedBaby != nil {
+                    if !isAddingNew, let baby = selectedBaby, babies.count > 1 || !baby.isOwnedByCurrentUser {
                         deleteBabyButton
                     }
                 }
@@ -129,7 +129,7 @@ struct BabyProfileSheet: View {
                 Button("Cancel", role: .cancel) {}
             } message: {
                 if selectedBaby?.isOwnedByCurrentUser == false {
-                    Text("This removes this shared baby from your device without deleting the owner's sleep history.")
+                    Text("This leaves the iCloud share and removes this baby from your device without deleting the owner's sleep history. You'll need a new invite from the owner to rejoin.")
                 } else {
                     Text("This permanently removes this baby profile and all of their logged sleep sessions.")
                 }
