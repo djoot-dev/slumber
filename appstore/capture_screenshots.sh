@@ -38,11 +38,12 @@ capture() {
   xcrun simctl io "$UDID" screenshot "$OUT_DIR/$filename"
 }
 
-capture "home-sleeping" "01-home-sleeping.png"
-capture "home-awake"    "02-home-awake.png"
-capture "trends"        "03-trends.png"
-capture "multi-baby"    "04-multi-baby.png"
-capture "profile"       "05-profile.png"
+capture "home-sleeping"  "01-home-sleeping.png"
+capture "home-awake"     "02-home-awake.png"
+capture "quick-trackers" "03-quick-trackers.png"
+capture "trends"         "04-trends.png"
+capture "multi-baby"     "05-multi-baby.png"
+capture "profile"        "06-profile.png"
 
 xcrun simctl terminate "$UDID" "$BUNDLE_ID" 2>/dev/null || true
 xcrun simctl status_bar "$UDID" clear || true

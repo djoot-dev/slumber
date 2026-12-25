@@ -14,7 +14,7 @@ struct SlideSpec {
 let slides: [SlideSpec] = [
     SlideSpec(
         inputFile: "raw/01-home-sleeping.png",
-        outputFile: "framed/01-one-tap-tracking.png",
+        outputFile: "01-one-tap-tracking.png",
         eyebrow: "NIGHT-FRIENDLY DESIGN",
         headline: "Track every nap\nin one tap",
         subtitle: "Pure OLED black & warm amber for dark nurseries",
@@ -22,34 +22,42 @@ let slides: [SlideSpec] = [
     ),
     SlideSpec(
         inputFile: "raw/02-home-awake.png",
-        outputFile: "framed/02-smart-predictions.png",
+        outputFile: "02-smart-predictions.png",
         eyebrow: "WAKE-WINDOW PREDICTIONS",
         headline: "Know when the next\nsleep is coming",
-        subtitle: "Age-based baselines blended with your baby's rhythm",
+        subtitle: "Adaptive predictions & silent sleep-window alerts",
         accentHex: 0xF59E0B
     ),
     SlideSpec(
-        inputFile: "raw/03-trends.png",
-        outputFile: "framed/03-trends-rhythm.png",
+        inputFile: "raw/03-quick-trackers.png",
+        outputFile: "03-quick-trackers.png",
+        eyebrow: "OPT-IN QUICK TRACKERS",
+        headline: "Diapers, feeds & pumping\nin one tap",
+        subtitle: "Enable only what you need — zero clutter",
+        accentHex: 0xF59E0B
+    ),
+    SlideSpec(
+        inputFile: "raw/04-trends.png",
+        outputFile: "04-trends-rhythm.png",
         eyebrow: "TRENDS & 24-HOUR RHYTHM",
-        headline: "See sleep patterns\nat a glance",
-        subtitle: "Daily totals, averages & projected upcoming blocks",
+        headline: "See sleep & feed patterns\nat a glance",
+        subtitle: "Daily totals, averages & 24-hour rhythm charts",
         accentHex: 0xF59E0B
     ),
     SlideSpec(
-        inputFile: "raw/04-multi-baby.png",
-        outputFile: "framed/04-multi-baby.png",
+        inputFile: "raw/05-multi-baby.png",
+        outputFile: "05-multi-baby.png",
         eyebrow: "TWINS & SIBLINGS",
         headline: "Track every baby\nside by side",
-        subtitle: "Individual timelines, predictions & OLED-safe colors",
+        subtitle: "Individual timelines, trackers & OLED-safe colors",
         accentHex: 0x60A5FA
     ),
     SlideSpec(
-        inputFile: "raw/05-profile.png",
-        outputFile: "framed/05-baby-profile.png",
-        eyebrow: "100% PRIVATE & ON-DEVICE",
+        inputFile: "raw/06-profile.png",
+        outputFile: "06-baby-profile.png",
+        eyebrow: "100% PRIVATE & ICLOUD SYNC",
         headline: "Tailored to your\nbaby's age",
-        subtitle: "No accounts, no ads — all data stays on your iPhone",
+        subtitle: "No accounts, no ads — optional iCloud sharing",
         accentHex: 0xF59E0B
     )
 ]
@@ -68,9 +76,14 @@ func renderSlide(_ spec: SlideSpec, baseDir: URL) throws {
     let height = CGFloat(canvasH)
 
     let inputURL = baseDir.appendingPathComponent(spec.inputFile)
-    let outputURL = baseDir.appendingPathComponent(spec.outputFile)
+    let outputURL = baseDir.appendingPathComponent("framed").appendingPathComponent(spec.outputFile)
+    let outputSmallURL = baseDir.appendingPathComponent("framed-1206x2622").appendingPathComponent(spec.outputFile)
     try FileManager.default.createDirectory(
         at: outputURL.deletingLastPathComponent(),
+        withIntermediateDirectories: true
+    )
+    try FileManager.default.createDirectory(
+        at: outputSmallURL.deletingLastPathComponent(),
         withIntermediateDirectories: true
     )
 
@@ -260,6 +273,29 @@ func renderSlide(_ spec: SlideSpec, baseDir: URL) throws {
     }
     try pngData.write(to: outputURL)
     print("Generated \(outputURL.path) (\(canvasW)x\(canvasH))")
+
+    // Also export 1206x2622 (6.3" iPhone) opaque RGB PNG
+    let smallW = 1206
+    let smallH = 2622
+    guard let smallCtx = CGContext(
+        data: nil,
+        width: smallW,
+        height: smallH,
+        bitsPerComponent: 8,
+        bytesPerRow: 0,
+        space: CGColorSpace(name: CGColorSpace.sRGB)!,
+        bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+    ) else {
+        throw NSError(domain: "FrameError", code: 8, userInfo: [NSLocalizedDescriptionKey: "Failed to create 1206x2622 context"])
+    }
+    smallCtx.interpolationQuality = .high
+    smallCtx.draw(opaqueImage, in: CGRect(x: 0, y: 0, width: smallW, height: smallH))
+    guard let smallImage = smallCtx.makeImage(),
+          let smallPng = NSBitmapImageRep(cgImage: smallImage).representation(using: .png, properties: [:]) else {
+        throw NSError(domain: "FrameError", code: 9, userInfo: [NSLocalizedDescriptionKey: "Failed to encode 1206x2622 PNG"])
+    }
+    try smallPng.write(to: outputSmallURL)
+    print("Generated \(outputSmallURL.path) (\(smallW)x\(smallH))")
 }
 
 let baseDir = URL(fileURLWithPath: CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : FileManager.default.currentDirectoryPath)

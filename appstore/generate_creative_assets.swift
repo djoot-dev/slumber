@@ -173,7 +173,7 @@ func renderProductPageHeader(baseDir: URL, iconURL: URL) throws {
     let height = CGFloat(h)
 
     let shotSleeping = try loadCGImage(at: baseDir.appendingPathComponent("raw/01-home-sleeping.png"))
-    let shotTrends = try loadCGImage(at: baseDir.appendingPathComponent("raw/03-trends.png"))
+    let shotTrends = try loadCGImage(at: baseDir.appendingPathComponent("raw/04-trends.png"))
     let iconCG = try loadCGImage(at: iconURL)
 
     let (rep, nsCtx, ctx) = try makeCanvas(width: w, height: h)
@@ -255,13 +255,13 @@ func renderProductPageHeader(baseDir: URL, iconURL: URL) throws {
         .font: NSFont.systemFont(ofSize: 52, weight: .medium),
         .foregroundColor: nsColor(hex: 0xA8A29E)
     ]
-    NSAttributedString(string: "One-tap logging • Smart wake windows • 100% private", attributes: subAttrs)
+    NSAttributedString(string: "One-tap sleep, feeds & diapers • Smart wake windows • 100% private", attributes: subAttrs)
         .draw(at: NSPoint(x: leftX, y: height - 975))
 
     // Feature pills row
     var pillX = leftX
     let pillY = height - 1145
-    for label in ["LIVE ACTIVITIES", "WIDGETS & SIRI", "TWINS & SIBLINGS"] {
+    for label in ["LIVE ACTIVITIES", "QUICK TRACKERS", "WIDGETS & SIRI"] {
         let sz = drawPill(text: label, origin: CGPoint(x: pillX, y: pillY), fontSize: 34, accentHex: 0xF59E0B, kern: 2.2)
         pillX += sz.width + 24
     }
@@ -309,8 +309,8 @@ func renderSearchResults(baseDir: URL) throws {
     let height = CGFloat(h)
 
     let shotSleeping = try loadCGImage(at: baseDir.appendingPathComponent("raw/01-home-sleeping.png"))
-    let shotAwake = try loadCGImage(at: baseDir.appendingPathComponent("raw/02-home-awake.png"))
-    let shotTrends = try loadCGImage(at: baseDir.appendingPathComponent("raw/03-trends.png"))
+    let shotQuickTrackers = try loadCGImage(at: baseDir.appendingPathComponent("raw/03-quick-trackers.png"))
+    let shotTrends = try loadCGImage(at: baseDir.appendingPathComponent("raw/04-trends.png"))
 
     let (rep, nsCtx, ctx) = try makeCanvas(width: w, height: h)
     NSGraphicsContext.saveGraphicsState()
@@ -377,14 +377,14 @@ func renderSearchResults(baseDir: URL) throws {
         .foregroundColor: nsColor(hex: 0xA8A29E),
         .paragraphStyle: centerPara
     ]
-    NSAttributedString(string: "Pure OLED black • Smart wake windows • Trends & Live Activities", attributes: subAttrs)
+    NSAttributedString(string: "Pure OLED black • Smart wake windows • Optional quick trackers", attributes: subAttrs)
         .draw(in: NSRect(x: 160, y: height - 620, width: width - 320, height: 90))
 
     // 3-phone editorial showcase along the bottom
-    // Left phone (Awake / Prediction)
+    // Left phone (Quick Trackers)
     drawPhone(
         in: ctx,
-        screenshot: shotAwake,
+        screenshot: shotQuickTrackers,
         centerX: width * 0.22,
         bottomY: -540,
         screenW: 920,

@@ -6,6 +6,7 @@ import SwiftUI
 enum ScreenshotScreen: String {
     case homeSleeping = "home-sleeping"
     case homeAwake = "home-awake"
+    case quickTrackers = "quick-trackers"
     case trends = "trends"
     case multiBaby = "multi-baby"
     case profile = "profile"
@@ -44,10 +45,20 @@ enum ScreenshotDataSeeder {
             sortOrder: 0,
             createdAt: now.addingTimeInterval(-86_400 * 30)
         )
+        if screen == .quickTrackers || screen == .trends {
+            maya.trackDiapers = true
+            maya.trackNursing = true
+            maya.trackBottle = true
+            maya.trackPumping = true
+        }
         context.insert(maya)
 
         // Seed 7 days of realistic infant sleep for Maya
-        seedInfantHistory(for: maya, in: context, calendar: calendar, now: now, isAwakeMode: screen == .homeAwake)
+        seedInfantHistory(for: maya, in: context, calendar: calendar, now: now, isAwakeMode: screen == .homeAwake || screen == .quickTrackers)
+
+        if screen == .quickTrackers || screen == .trends {
+            seedQuickTrackerHistory(for: maya, in: context, calendar: calendar, now: now)
+        }
 
         if screen == .homeSleeping || screen == .multiBaby {
             // Active sleep session (42m 18s ago)
@@ -158,6 +169,83 @@ enum ScreenshotDataSeeder {
         }
     }
 
+    private static func seedQuickTrackerHistory(
+        for baby: Baby,
+        in context: ModelContext,
+        calendar: Calendar,
+        now: Date
+    ) {
+        let startOfToday = calendar.startOfDay(for: now)
+
+        // Seed 7 days of diapers, nursing, bottles, and pumping for Trends
+        for dayOffset in (1...7).reversed() {
+            guard let day = calendar.date(byAdding: .day, value: -dayOffset, to: startOfToday) else { continue }
+
+            let diaperHours: [(Int, DiaperKind)] = [
+                (7, .wet), (10, .both), (13, .wet), (16, .wet), (19, .dirty), (22, .wet)
+            ]
+            for (h, kind) in diaperHours {
+                if let t = calendar.date(bySettingHour: h, minute: 15, second: 0, of: day), t < now {
+                    let event = TrackingEvent(type: .diaper, startTime: t, endTime: t, baby: baby)
+                    event.diaperKind = kind
+                    context.insert(event)
+                }
+            }
+
+            let nursingHours: [(Int, NursingSide)] = [
+                (7, .left), (11, .right), (15, .left), (19, .both)
+            ]
+            for (h, side) in nursingHours {
+                if let t = calendar.date(bySettingHour: h, minute: 0, second: 0, of: day), t < now {
+                    let event = TrackingEvent(type: .nursing, startTime: t, endTime: t, baby: baby)
+                    event.nursingSide = side
+                    context.insert(event)
+                }
+            }
+
+            let bottleHours: [(Int, Int)] = [(9, 120), (13, 150), (18, 140)]
+            for (h, ml) in bottleHours {
+                if let t = calendar.date(bySettingHour: h, minute: 30, second: 0, of: day), t < now {
+                    let event = TrackingEvent(type: .bottle, startTime: t, endTime: t, baby: baby)
+                    event.bottleMl = ml
+                    context.insert(event)
+                }
+            }
+
+            let pumpHours: [(Int, Int, Int)] = [(8, 65, 55), (21, 75, 65)]
+            for (h, leftMl, rightMl) in pumpHours {
+                if let t = calendar.date(bySettingHour: h, minute: 20, second: 0, of: day), t < now {
+                    let event = TrackingEvent(type: .pump, startTime: t, endTime: t.addingTimeInterval(15 * 60), baby: baby)
+                    event.pumpLeftMl = leftMl
+                    event.pumpRightMl = rightMl
+                    context.insert(event)
+                }
+            }
+        }
+
+        // Today's recent quick-tracker events so hero card headers and Today's Summary look rich
+        let recentDiaper = TrackingEvent(type: .diaper, startTime: now.addingTimeInterval(-38 * 60), endTime: now.addingTimeInterval(-38 * 60), baby: baby)
+        recentDiaper.diaperKind = .wet
+        context.insert(recentDiaper)
+
+        let earlierDiaper = TrackingEvent(type: .diaper, startTime: now.addingTimeInterval(-175 * 60), endTime: now.addingTimeInterval(-175 * 60), baby: baby)
+        earlierDiaper.diaperKind = .both
+        context.insert(earlierDiaper)
+
+        let recentNursing = TrackingEvent(type: .nursing, startTime: now.addingTimeInterval(-64 * 60), endTime: now.addingTimeInterval(-64 * 60), baby: baby)
+        recentNursing.nursingSide = .left
+        context.insert(recentNursing)
+
+        let recentBottle = TrackingEvent(type: .bottle, startTime: now.addingTimeInterval(-150 * 60), endTime: now.addingTimeInterval(-150 * 60), baby: baby)
+        recentBottle.bottleMl = 150
+        context.insert(recentBottle)
+
+        let recentPump = TrackingEvent(type: .pump, startTime: now.addingTimeInterval(-210 * 60), endTime: now.addingTimeInterval(-195 * 60), baby: baby)
+        recentPump.pumpLeftMl = 70
+        recentPump.pumpRightMl = 60
+        context.insert(recentPump)
+    }
+
     private static func seedToddlerHistory(
         for baby: Baby,
         in context: ModelContext,
@@ -200,7 +288,7 @@ struct ScreenshotRootView: View {
 
     var body: some View {
         switch screen {
-        case .homeSleeping, .homeAwake, .multiBaby:
+        case .homeSleeping, .homeAwake, .quickTrackers, .multiBaby:
             ContentView()
         case .trends:
             NavigationStack {
