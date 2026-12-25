@@ -19,15 +19,27 @@ Everything below is ready to copy and paste directly into **App Store Connect**.
 
 ---
 
-## 2. Version 1.0 Listing Copy
+## 2. Version 1.1 Listing Copy
 
-### Promotional Text *(165 / 170 chars — editable anytime without a new build)*
+### What's New in This Version
 
 ```text
-Calm baby sleep tracking built for dark nurseries. One-tap logging, smart wake-window predictions, Live Activities, Widgets & multi-baby support—free & 100% private.
+• Optional Quick Trackers: Log diapers, nursing, bottles, and pumping per baby with one tap—plus new Home Screen widgets and a Pumping Live Activity.
+• Expanded Trends: View feeding and diaper trends alongside sleep, with optional feed markers on the 24-hour rhythm chart.
+• Sleep Window Alerts: Opt-in, silent-by-default notifications when a nap or bedtime window opens, with a quick "Start Sleep" action.
+• Resume Recent Sleep: Replaced sleep pause with a 60-minute "Resume last sleep" option that tracks awake gaps automatically.
+• Danish Localization: Full Danish support across the app, widgets, Live Activities, and Siri Shortcuts.
+• Improved iCloud Sharing: More reliable two-way sync, pull-to-refresh, and public link sharing for co-parents.
+• Fixes & Polish: Live Lock Screen awake timer, smarter handling after 16+ hour tracking gaps, faster widget updates, and crash fixes.
 ```
 
-### Description *(~1,950 / 4,000 chars)*
+### Promotional Text *(167 / 170 chars — editable anytime without a new build)*
+
+```text
+Calm baby sleep tracking for dark nurseries—with optional diaper, feeding & pumping trackers, smart wake-window alerts, Live Activities & Widgets. Free & 100% private.
+```
+
+### Description *(~2,360 / 4,000 chars)*
 
 ```text
 Calm, glare-free baby sleep tracking designed for dark nurseries.
@@ -35,39 +47,41 @@ Calm, glare-free baby sleep tracking designed for dark nurseries.
 At 3 a.m., the last thing you need is a blinding white screen, cluttered menus, or a paywall. slumber. is crafted in pure OLED black and warm amber so you can log naps and night sleep in one tap without waking your baby—or yourself.
 
 ONE-TAP SLEEP TRACKING
-• Start, pause, resume, and stop sleep sessions with a single tap.
-• Easily edit start times, end times, or delete past entries anytime.
-• See live session timers, today's total sleep, and recent sleep history at a glance.
+• Start and stop sleep sessions with a single tap, or resume a recently ended sleep within 60 minutes while tracking awake gaps automatically.
+• Easily edit start times, end times, awake gaps, or delete past entries anytime.
+• See live session timers, today's summary, and recent history at a glance.
 
-SMART WAKE-WINDOW PREDICTIONS
-• Add your baby's birth date for age-appropriate pediatric wake-window baselines.
-• As you log sleep, slumber. blends age baselines with your baby's own recent patterns to predict the next nap or bedtime window.
-• See expected wake times during active sleeps so you can plan your day.
+OPTIONAL QUICK TRACKERS (ZERO CLUTTER)
+• Keep it sleep-only, or enable Diapers, Nursing, Bottle, and Pumping per baby.
+• Log wet/dirty diapers, nursing side, or bottle amounts in one tap—and track active pumping sessions with draggable L/R volume bottles.
 
-TRENDS & 24-HOUR SLEEP RHYTHM
-• View 7-day, 14-day, and 30-day averages and your baby's longest stretch.
-• Inspect stacked daily Night vs. Day sleep bar charts.
-• Spot bedtimes, wake-ups, and wake windows across days with the 24-Hour Sleep Rhythm chart—including projected upcoming sleep blocks.
+SMART WAKE-WINDOW PREDICTIONS & ALERTS
+• Add your baby's birth date for age-appropriate pediatric wake-window baselines that adapt to your baby's own recent patterns.
+• Opt in to silent-by-default notifications when a predicted nap or bedtime window opens, with a one-tap "Start Sleep" action.
+
+TRENDS & 24-HOUR RHYTHM
+• View 7-, 14-, and 30-day averages, longest stretches, and stacked daily Night vs. Day sleep charts.
+• Spot patterns with the 24-Hour Sleep Rhythm chart—including projected sleep blocks and optional feed markers.
+• Unlock Feeding and Diaper trend tabs automatically when those trackers are enabled.
 
 EVERYWHERE ON YOUR iPHONE
-• Live Activities & Dynamic Island: Glance at active or paused sleep timers right from your Lock Screen.
-• Home Screen & Lock Screen Widgets: Check current sleep status and upcoming predictions without opening the app.
-• Control Center Controls: Toggle or pause/resume sleep directly from Control Center.
-• Siri, Spotlight & Action Button: Start or pause sleep hands-free using App Shortcuts.
+• Live Activities & Dynamic Island: Glance at active sleep or pumping timers right from your Lock Screen.
+• Home Screen & Lock Screen Widgets: Check live sleep status, predictions, and log quick trackers without opening the app.
+• Control Center & Shortcuts: Toggle sleep directly from Control Center, Siri, Spotlight, or the Action Button.
 
 BUILT FOR TWINS, SIBLINGS & CO-PARENTS
-• Track multiple babies side by side, each with their own profile, birth date, predictions, trends, and night-friendly OLED accent color.
-• Sync privately across your devices with Apple iCloud, and optionally share a baby profile with a co-parent or caregiver via iCloud Sharing.
+• Track multiple babies side by side, each with their own profile, trackers, predictions, trends, and OLED accent color.
+• Sync privately across your devices with Apple iCloud and share a baby profile with a co-parent or caregiver via iCloud Sharing.
 
 FREE & 100% PRIVATE BY DESIGN
 • Free with no ads, no subscriptions, and no in-app purchases.
-• No account required. Zero analytics, zero tracking, and zero developer servers—your sleep data stays on your iPhone and syncs privately through your personal Apple iCloud account.
+• No account required. Zero analytics, zero tracking, and zero developer servers—your data stays on your iPhone and syncs privately through your personal Apple iCloud account.
 ```
 
-### Keywords *(98 / 100 chars — no spaces after commas, no repeats from Name/Subtitle)*
+### Keywords *(97 / 100 chars — no spaces after commas, no repeats from Name/Subtitle)*
 
 ```text
-newborn,infant,schedule,wake,window,log,timer,twins,widgets,live,activity,routine,dark,oled,charts
+newborn,infant,schedule,wake,window,diaper,feeding,nursing,pumping,bottle,twins,widgets,dark,oled
 ```
 
 ### URLs & Copyright
@@ -104,14 +118,14 @@ Based on a full audit of the codebase (`slumber`, `SlumberWidgets`, `Shared`):
 - **Notes for App Review:**
 
 ```text
-slumber. is a baby sleep tracker that works completely offline on-device with no account or login required, plus optional private Apple iCloud (CloudKit) syncing and invite-only caregiver sharing.
+slumber. is a baby sleep tracker (with optional diaper, nursing, bottle, and pumping quick trackers) that works completely offline on-device with no account or login required, plus optional private Apple iCloud (CloudKit) syncing and caregiver sharing.
 
 Quick testing guide:
 1. Tap "Start Sleep" on the home screen to begin an active sleep session (and trigger the Lock Screen / Dynamic Island Live Activity).
-2. Tap "Pause" / "Resume" / "Wake Up" to pause, continue, or finish a session, or tap any entry under Recent History to edit/delete it.
-3. Tap the Baby Profile pill (top-left) to set a name, OLED-safe color, birth date (for age-based wake-window predictions), tap "Add Another Baby" to test multi-baby tracking, or use the iCloud Sharing card (when signed in to iCloud) to invite a caregiver via Apple's native share sheet.
-4. Tap the Trends chart button (top-right) to view 7/14/30-day averages, daily sleep totals, and the 24-hour sleep rhythm chart.
-5. Home Screen/Lock Screen Widgets, Control Center controls (Toggle Sleep / Pause Sleep), and Siri/Shortcuts App Intents ("Start sleep in slumber.") are also included.
+2. Tap "Wake Up" to finish a session (or tap "Resume last sleep" within 60 minutes to continue it), or tap any entry under Recent History to edit/delete it.
+3. Tap the Baby Profile pill (top-left) to set a name, OLED-safe color, birth date (for age-based wake-window predictions), enable optional quick trackers (Diapers, Nursing, Bottle, Pumping) or Sleep Window Alerts, tap "Add Another Baby" to test multi-baby tracking, or use the iCloud Sharing card (when signed in to iCloud) to share with a caregiver via Apple's native share sheet.
+4. Tap the Trends chart button (top-right) to view 7/14/30-day averages, daily sleep totals, the 24-hour sleep rhythm chart, and Feeding/Diaper trend tabs when enabled.
+5. Home Screen/Lock Screen Widgets (Sleep Tracker & Quick Log), Pumping Live Activity, Control Center controls (Toggle Sleep), and Siri/Shortcuts App Intents ("Start sleep in slumber.") are also included.
 ```
 
 ### Guideline 2.1 Resolution Center Response (if requested)
@@ -120,9 +134,9 @@ If App Review asks for the Guideline 2.1 questionnaire + physical-device screen 
 
 - **Screen Recording Checklist (physical iPhone on latest iOS, ~60–90s):**
   1. Start on the Home Screen and tap the `slumber.` icon to launch the app.
-  2. Tap **Start Sleep** → **Pause** → **Resume** → **Wake Up**.
+  2. Tap **Start Sleep** → **Wake Up** → **Resume last sleep** → **Wake Up**.
   3. Tap a session in **Recent History** to show editing/deleting.
-  4. Tap the **Baby Profile** button (top-left) → set name/color/birth date → show the **iCloud Sharing** card → tap **Add Another Baby** and save to show multi-baby cards.
+  4. Tap the **Baby Profile** button (top-left) → set name/color/birth date → toggle optional quick trackers → show the **iCloud Sharing** card → tap **Add Another Baby** and save to show multi-baby cards.
   5. Tap the **Trends** chart button (top-right) to show 7D/14D/30D stats, Daily Sleep, and 24-Hour Rhythm.
   6. *(Optional)* Briefly show the Lock Screen Live Activity or Home Screen Widget.
 
@@ -134,18 +148,18 @@ Hi App Review team,
 Thanks for taking a look at slumber. I've attached a screen recording from my iPhone running the latest iOS, and answered each of your questions below:
 
 1. Screen recording
-The attached video starts from launching slumber. on the Home Screen and walks through starting, pausing, resuming, and ending a sleep session, editing a past entry, updating the baby profile (name, color, birth date), adding a second baby, opening the iCloud sharing sheet, and checking the Trends charts.
+The attached video starts from launching slumber. on the Home Screen and walks through starting, stopping, and resuming a sleep session, editing a past entry, updating the baby profile (name, color, birth date, optional quick trackers), adding a second baby, opening the iCloud sharing sheet, and checking the Trends charts.
 The app has no accounts/login, no public user-generated content, and no paid features or subscriptions, so those flows don't apply.
 
 2. Purpose and target audience
-slumber. is a simple baby sleep tracker made for parents and caregivers of newborns, infants, and toddlers (including twins or multiple kids). I built it because most baby trackers are bright, cluttered, or push subscriptions when you're just trying to log a nap at 3 a.m. It uses a dark OLED interface so it won't light up a dark nursery, lets you log sleep with one tap, estimates the next nap or bedtime from the baby's age and recent sleep history, and shows daily totals and a 24-hour sleep rhythm chart. It also includes Live Activities, Widgets, Control Center controls, and Siri/App Shortcuts.
+slumber. is a simple baby sleep tracker (with optional diaper, nursing, bottle, and pumping quick trackers) made for parents and caregivers of newborns, infants, and toddlers (including twins or multiple kids). I built it because most baby trackers are bright, cluttered, or push subscriptions when you're just trying to log a nap at 3 a.m. It uses a dark OLED interface so it won't light up a dark nursery, lets you log sleep with one tap, estimates the next nap or bedtime from the baby's age and recent sleep history, sends optional silent sleep-window alerts, and shows daily totals and a 24-hour sleep rhythm chart. It also includes Live Activities, Widgets, Control Center controls, and Siri/App Shortcuts.
 
 3. Setup and how to access main features
 No account, login credentials, or sample files are needed. Everything works right after opening the app:
-- Home screen: Tap "Start Sleep" to start a session (this also starts the Live Activity). Tap "Pause", "Resume", or "Wake Up" to update or finish it. Tap any row under Recent History to edit or delete it.
-- Baby profile & sharing: Tap the baby profile button in the top-left corner to set a name, accent color, and birth date (for age-based predictions), add another baby, or share a baby's log with a partner/caregiver via iCloud (when signed into iCloud).
-- Trends: Tap the chart icon in the top-right corner for 7-, 14-, and 30-day averages, daily sleep bars, and the 24-hour rhythm chart.
-- Widgets, Control Center & Shortcuts: You can add the slumber. widget to the Home/Lock Screen, add the Toggle/Pause Sleep controls in Control Center, or run the shortcuts via Siri/Spotlight.
+- Home screen: Tap "Start Sleep" to start a session (this also starts the Live Activity). Tap "Wake Up" to finish it, or "Resume last sleep" within 60 minutes to continue. Tap any row under Recent History to edit or delete it.
+- Baby profile, quick trackers & sharing: Tap the baby profile button in the top-left corner to set a name, accent color, and birth date (for age-based predictions), enable optional Diaper/Nursing/Bottle/Pumping trackers or Sleep Window Alerts, add another baby, or share a baby's log with a partner/caregiver via iCloud (when signed into iCloud).
+- Trends: Tap the chart icon in the top-right corner for 7-, 14-, and 30-day averages, daily sleep bars, the 24-hour rhythm chart, and Feeding/Diaper trends when enabled.
+- Widgets, Control Center & Shortcuts: You can add the slumber. Sleep Tracker or Quick Log widgets to the Home/Lock Screen, add the Toggle Sleep control in Control Center, or run the shortcuts via Siri/Spotlight.
 
 4. External services and platforms
 There are no third-party servers, APIs, analytics, ad SDKs, AI services, or payment processors. The only service used is Apple's iCloud (CloudKit) for optional syncing across a user's own devices and private invite-only sharing with a co-parent or caregiver. Everything else runs locally on the device using SwiftData.
