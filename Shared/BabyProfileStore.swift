@@ -22,6 +22,56 @@ enum BabyProfileStore {
     static let lastBottleMlKey = "slumberLastBottleMl"
     static let pendingPumpVolumesKey = "slumberPendingPumpVolumes"
     static let widgetInstantLogFeedbackKey = "slumberWidgetInstantLogFeedback"
+    static let babyDisplayOrderKey = "slumberBabyDisplayOrder"
+
+    /// Per-device preferred order of baby IDs stored in the shared App Group container.
+    /// Keeps each caregiver's ordering local without overwriting CloudKit `sortOrder`.
+    static var babyDisplayOrder: [UUID] {
+        get {
+            guard let raw = userDefaults.array(forKey: babyDisplayOrderKey) as? [String] else {
+                return []
+            }
+            return raw.compactMap(UUID.init(uuidString:))
+        }
+        set {
+            userDefaults.set(newValue.map(\.uuidString), forKey: babyDisplayOrderKey)
+        }
+    }
+
+    /// Returns `babies` sorted according to the per-device `babyDisplayOrder`, preserving the input
+    /// order for any babies not yet recorded in the list (such as newly added or accepted babies).
+    static func ordered(_ babies: [Baby], using order: [UUID]? = nil) -> [Baby] {
+        let preferredOrder = order ?? babyDisplayOrder
+        guard !preferredOrder.isEmpty, babies.count > 1 else {
+            return babies
+        }
+        let rankByID = Dictionary(
+            uniqueKeysWithValues: preferredOrder.enumerated().map { ($0.element, $0.offset) }
+        )
+        return babies.enumerated().sorted { lhs, rhs in
+            let lhsRank = rankByID[lhs.element.id]
+            let rhsRank = rankByID[rhs.element.id]
+            switch (lhsRank, rhsRank) {
+            case let (l?, r?):
+                return l < r
+            case (_?, nil):
+                return true
+            case (nil, _?):
+                return false
+            case (nil, nil):
+                return lhs.offset < rhs.offset
+            }
+        }.map(\.element)
+    }
+
+    /// Removes a deleted baby's ID from the stored per-device display order.
+    static func removeFromBabyDisplayOrder(_ babyID: UUID) {
+        let current = babyDisplayOrder
+        let filtered = current.filter { $0 != babyID }
+        if filtered.count != current.count {
+            babyDisplayOrder = filtered
+        }
+    }
 
     static var userDefaults: UserDefaults {
         UserDefaults(suiteName: SharedModelContainer.appGroupIdentifier) ?? .standard

@@ -10,7 +10,11 @@ struct EditEventSheet: View {
         SortDescriptor(\Baby.sortOrder, order: .forward),
         SortDescriptor(\Baby.createdAt, order: .forward)
     ])
-    private var babies: [Baby]
+    private var fetchedBabies: [Baby]
+
+    private var babies: [Baby] {
+        BabyProfileStore.ordered(fetchedBabies)
+    }
 
     let event: TrackingEvent
 

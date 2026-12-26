@@ -12,7 +12,13 @@ struct ContentView: View {
         SortDescriptor(\Baby.sortOrder, order: .forward),
         SortDescriptor(\Baby.createdAt, order: .forward)
     ])
-    private var babies: [Baby]
+    private var fetchedBabies: [Baby]
+
+    @State private var babyOrder: [UUID] = BabyProfileStore.babyDisplayOrder
+
+    private var babies: [Baby] {
+        BabyProfileStore.ordered(fetchedBabies, using: babyOrder)
+    }
 
     @Query(sort: \TrackingEvent.startTime, order: .reverse)
     private var allEvents: [TrackingEvent]
@@ -289,6 +295,7 @@ struct ContentView: View {
             }
             .sheet(isPresented: $showBabyProfile, onDismiss: {
                 volumeUnit = BabyProfileStore.volumeUnit
+                babyOrder = BabyProfileStore.babyDisplayOrder
                 lastRefreshDate = Date()
             }) {
                 BabyProfileSheet(initialBabyID: profileSheetBabyID)
@@ -335,6 +342,9 @@ struct ContentView: View {
             .onReceive(NotificationCenter.default.publisher(for: .slumberNotificationSettingsDidChange)) { _ in
                 notificationSettingsRevision += 1
             }
+            .onReceive(NotificationCenter.default.publisher(for: .slumberBabyOrderDidChange)) { _ in
+                babyOrder = BabyProfileStore.babyDisplayOrder
+            }
             .onReceive(NotificationCenter.default.publisher(for: .slumberPendingPumpVolumeDidChange)) { _ in
                 Task {
                     await refreshExternalChanges()
@@ -344,6 +354,7 @@ struct ContentView: View {
             .onChange(of: scenePhase) { _, newPhase in
                 if newPhase == .active {
                     volumeUnit = BabyProfileStore.volumeUnit
+                    babyOrder = BabyProfileStore.babyDisplayOrder
                     Task {
                         await refreshExternalChanges()
                         applyPendingPumpVolumes()

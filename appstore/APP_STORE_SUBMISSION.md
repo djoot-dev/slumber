@@ -178,9 +178,11 @@ Let me know if you need anything else!
 
 ---
 
-## 6. App Store Screenshots (`iPhone 6.9" Display` & `iPhone 6.3" Display`)
+## 6. App Store Screenshots
 
-Upload these 6 opaque RGB PNGs (`1320 × 2868`, no alpha channel) in order under **Previews and Screenshots → iPhone 6.9" Display** (scaled `1206 × 2622` copies are also generated in `appstore/framed-1206x2622/`):
+Upload opaque RGB PNGs (no alpha channel) matching Apple's Dynamic Island display slots:
+- **iPhone with Dynamic Island (medium display — required):** upload the 6 files from `appstore/framed-1206x2622/` (`1206 × 2622`)
+- **iPhone with Dynamic Island (large display — optional):** upload the 6 files from `appstore/framed/` (`1320 × 2868`)
 
 1. `appstore/framed/01-one-tap-tracking.png` — *Track every nap in one tap* (Active sleep timer + night-friendly OLED design)
 2. `appstore/framed/02-smart-predictions.png` — *Know when the next sleep is coming* (Awake state + Learned wake-window prediction & alert bell)

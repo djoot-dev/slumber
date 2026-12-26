@@ -14,7 +14,13 @@ struct BabyProfileSheet: View {
         SortDescriptor(\Baby.sortOrder, order: .forward),
         SortDescriptor(\Baby.createdAt, order: .forward)
     ])
-    private var babies: [Baby]
+    private var fetchedBabies: [Baby]
+
+    @State private var babyOrder: [UUID] = BabyProfileStore.babyDisplayOrder
+
+    private var babies: [Baby] {
+        BabyProfileStore.ordered(fetchedBabies, using: babyOrder)
+    }
 
     let initialBabyID: UUID?
 
@@ -35,6 +41,7 @@ struct BabyProfileSheet: View {
     @State private var notificationAuthStatus: UNAuthorizationStatus = .notDetermined
 
     @State private var showDeleteConfirmation = false
+    @State private var showReorderSheet = false
     @State private var errorMessage: String?
     @State private var isPreparingShare = false
     @State private var activeShareSession: ActiveCloudShareSession?
@@ -155,6 +162,16 @@ struct BabyProfileSheet: View {
                     }
                 )
             }
+            .sheet(isPresented: $showReorderSheet) {
+                ReorderBabiesSheet(babies: babies) { newOrder in
+                    BabyProfileStore.babyDisplayOrder = newOrder
+                    babyOrder = newOrder
+                    NotificationCenter.default.post(name: .slumberBabyOrderDidChange, object: nil)
+                    WidgetCenter.shared.reloadAllTimelines()
+                    ControlCenter.shared.reloadAllControls()
+                }
+                .preferredColorScheme(.dark)
+            }
             .alert("Unable to Save", isPresented: Binding(
                 get: { errorMessage != nil },
                 set: { if !$0 { errorMessage = nil } }
@@ -187,60 +204,83 @@ struct BabyProfileSheet: View {
     // MARK: - Baby Selector Strip (2+ babies or adding)
 
     private var babySelectorStrip: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(Array(babies.enumerated()), id: \.element.id) { index, baby in
-                    let isSelected = !isAddingNew && selectedBaby?.id == baby.id
-                    Button {
-                        selectBaby(baby)
-                    } label: {
-                        HStack(spacing: 6) {
-                            Circle()
-                                .fill(baby.accentColor.color)
-                                .frame(width: 8, height: 8)
+        HStack(spacing: 8) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(Array(babies.enumerated()), id: \.element.id) { index, baby in
+                        let isSelected = !isAddingNew && selectedBaby?.id == baby.id
+                        Button {
+                            selectBaby(baby)
+                        } label: {
+                            HStack(spacing: 6) {
+                                Circle()
+                                    .fill(baby.accentColor.color)
+                                    .frame(width: 8, height: 8)
 
-                            Text(baby.displayName(fallbackIndex: index))
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(isSelected ? SlumberTheme.background : SlumberTheme.textPrimary)
+                                Text(baby.displayName(fallbackIndex: index))
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(isSelected ? SlumberTheme.background : SlumberTheme.textPrimary)
 
-                            if baby.isShared {
-                                Image(systemName: "person.2.fill")
-                                    .font(.caption2)
-                                    .foregroundStyle(isSelected ? SlumberTheme.background.opacity(0.85) : SlumberTheme.textSecondary)
+                                if baby.isShared {
+                                    Image(systemName: "person.2.fill")
+                                        .font(.caption2)
+                                        .foregroundStyle(isSelected ? SlumberTheme.background.opacity(0.85) : SlumberTheme.textSecondary)
+                                }
                             }
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 8)
+                            .background(
+                                Capsule(style: .continuous)
+                                    .fill(isSelected ? baby.accentColor.color : SlumberTheme.cardBackground)
+                            )
+                            .overlay(
+                                Capsule(style: .continuous)
+                                    .strokeBorder(isSelected ? Color.clear : SlumberTheme.cardBorder, lineWidth: 1)
+                            )
                         }
+                        .buttonStyle(.plain)
+                    }
+
+                    Button {
+                        startAddingNewBaby()
+                    } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: "plus")
+                                .font(.caption.weight(.bold))
+                            Text("Add")
+                                .font(.subheadline.weight(.semibold))
+                        }
+                        .foregroundStyle(isAddingNew ? SlumberTheme.background : SlumberTheme.amber)
                         .padding(.horizontal, 12)
                         .padding(.vertical, 8)
                         .background(
                             Capsule(style: .continuous)
-                                .fill(isSelected ? baby.accentColor.color : SlumberTheme.cardBackground)
-                        )
-                        .overlay(
-                            Capsule(style: .continuous)
-                                .strokeBorder(isSelected ? Color.clear : SlumberTheme.cardBorder, lineWidth: 1)
+                                .fill(isAddingNew ? SlumberTheme.amber : SlumberTheme.amberTint)
                         )
                     }
                     .buttonStyle(.plain)
                 }
+            }
 
+            if babies.count > 1 {
                 Button {
-                    startAddingNewBaby()
+                    showReorderSheet = true
                 } label: {
-                    HStack(spacing: 5) {
-                        Image(systemName: "plus")
-                            .font(.caption.weight(.bold))
-                        Text("Add")
-                            .font(.subheadline.weight(.semibold))
-                    }
-                    .foregroundStyle(isAddingNew ? SlumberTheme.background : SlumberTheme.amber)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 8)
-                    .background(
-                        Capsule(style: .continuous)
-                            .fill(isAddingNew ? SlumberTheme.amber : SlumberTheme.amberTint)
-                    )
+                    Image(systemName: "arrow.up.arrow.down")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(SlumberTheme.textSecondary)
+                        .frame(width: 34, height: 34)
+                        .background(
+                            Circle()
+                                .fill(SlumberTheme.cardBackground)
+                        )
+                        .overlay(
+                            Circle()
+                                .strokeBorder(SlumberTheme.cardBorder, lineWidth: 1)
+                        )
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel("Reorder Babies")
             }
         }
     }
@@ -1015,4 +1055,85 @@ struct BabyProfileSheet: View {
 #Preview {
     BabyProfileSheet()
         .modelContainer(SharedModelContainer.shared.container)
+}
+
+/// Compact sheet allowing each caregiver to set a per-device display order for babies.
+private struct ReorderBabiesSheet: View {
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var orderedBabies: [Baby]
+    let onSave: ([UUID]) -> Void
+
+    init(babies: [Baby], onSave: @escaping ([UUID]) -> Void) {
+        _orderedBabies = State(initialValue: babies)
+        self.onSave = onSave
+    }
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 0) {
+                Text("Only affects this device. Shared caregivers keep their own order.")
+                    .font(.caption)
+                    .foregroundStyle(SlumberTheme.textSecondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 20)
+                    .padding(.top, 12)
+                    .padding(.bottom, 8)
+
+                List {
+                    ForEach(Array(orderedBabies.enumerated()), id: \.element.id) { index, baby in
+                        HStack(spacing: 12) {
+                            Circle()
+                                .fill(baby.accentColor.color)
+                                .frame(width: 10, height: 10)
+
+                            Text(baby.displayName(fallbackIndex: index))
+                                .font(.body.weight(.semibold))
+                                .foregroundStyle(SlumberTheme.textPrimary)
+
+                            if baby.isShared {
+                                Image(systemName: "person.2.fill")
+                                    .font(.caption)
+                                    .foregroundStyle(SlumberTheme.textSecondary)
+                            }
+
+                            Spacer()
+                        }
+                        .padding(.vertical, 4)
+                        .listRowBackground(SlumberTheme.cardBackground)
+                        .listRowSeparatorTint(SlumberTheme.cardBorder)
+                    }
+                    .onMove { source, destination in
+                        orderedBabies.move(fromOffsets: source, toOffset: destination)
+                    }
+                }
+                .listStyle(.insetGrouped)
+                .scrollContentBackground(.hidden)
+                .environment(\.editMode, .constant(.active))
+            }
+            .background(SlumberTheme.background.ignoresSafeArea())
+            .navigationTitle("Reorder Babies")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbarColorScheme(.dark, for: .navigationBar)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") {
+                        dismiss()
+                    }
+                    .foregroundStyle(SlumberTheme.textSecondary)
+                }
+
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") {
+                        onSave(orderedBabies.map(\.id))
+                        dismiss()
+                    }
+                    .fontWeight(.semibold)
+                    .foregroundStyle(SlumberTheme.amber)
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
+        .preferredColorScheme(.dark)
+    }
 }

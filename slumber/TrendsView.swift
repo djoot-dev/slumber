@@ -16,7 +16,13 @@ struct TrendsView: View {
         SortDescriptor(\Baby.sortOrder, order: .forward),
         SortDescriptor(\Baby.createdAt, order: .forward)
     ])
-    private var babies: [Baby]
+    private var fetchedBabies: [Baby]
+
+    @State private var babyOrder: [UUID] = BabyProfileStore.babyDisplayOrder
+
+    private var babies: [Baby] {
+        BabyProfileStore.ordered(fetchedBabies, using: babyOrder)
+    }
 
     @Query(sort: \TrackingEvent.startTime, order: .reverse)
     private var allEvents: [TrackingEvent]

@@ -4,6 +4,36 @@
     "" : {
       "shouldTranslate" : false
     },
+    "Done" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Færdig"
+          }
+        }
+      }
+    },
+    "Only affects this device. Shared caregivers keep their own order." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Påvirker kun denne enhed. Delte omsorgspersoner beholder deres egen rækkefølge."
+          }
+        }
+      }
+    },
+    "Reorder Babies" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Omarranger babyer"
+          }
+        }
+      }
+    },
     "·" : {
       "shouldTranslate" : false
     },

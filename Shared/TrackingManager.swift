@@ -7,6 +7,8 @@ extension Notification.Name {
     static let slumberLocalDataDidChange = Notification.Name("com.djoot-dev.slumber.localDataDidChange")
     /// Posted when a pump session is stopped from a Live Activity or widget and needs volume entry in-app.
     static let slumberPendingPumpVolumeDidChange = Notification.Name("com.djoot-dev.slumber.pendingPumpVolumeDidChange")
+    /// Posted when the user changes the per-device baby display order.
+    static let slumberBabyOrderDidChange = Notification.Name("com.djoot-dev.slumber.babyOrderDidChange")
 }
 
 /// Represents a local deletion that needs to be propagated to CloudKit by `CloudKitSyncManager`.
@@ -120,7 +122,7 @@ final class TrackingManager {
             try modelContext.save()
         }
 
-        return babies
+        return BabyProfileStore.ordered(babies)
     }
 
     /// Returns the `Baby` matching `id`, or `nil` if not found.
@@ -231,6 +233,7 @@ final class TrackingManager {
         try modelContext.save()
         NotificationCenter.default.post(name: .slumberLocalDataDidChange, object: nil)
         SleepNotificationManager.shared.clearPreferences(for: babyID)
+        BabyProfileStore.removeFromBabyDisplayOrder(babyID)
 
         for activity in Activity<SleepActivityAttributes>.activities {
             if activity.attributes.babyID == babyID || eventIDs.contains(activity.attributes.eventID) {
