@@ -6,10 +6,7 @@ import WidgetKit
 struct EditEventSheet: View {
     @Environment(\.dismiss) private var dismiss
 
-    @Query(sort: [
-        SortDescriptor(\Baby.sortOrder, order: .forward),
-        SortDescriptor(\Baby.createdAt, order: .forward)
-    ])
+    @Query(sort: \Baby.createdAt, order: .forward)
     private var fetchedBabies: [Baby]
 
     private var babies: [Baby] {

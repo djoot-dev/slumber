@@ -50,7 +50,6 @@ enum ScreenshotDataSeeder {
             name: "Maya",
             birthDate: mayaBirthDate,
             colorToken: BabyColor.amber.rawValue,
-            sortOrder: 0,
             createdAt: now.addingTimeInterval(-86_400 * 30)
         )
         if screen == .quickTrackers || screen == .trends {
@@ -85,7 +84,6 @@ enum ScreenshotDataSeeder {
                 name: "Leo",
                 birthDate: leoBirthDate,
                 colorToken: BabyColor.sky.rawValue,
-                sortOrder: 1,
                 createdAt: now.addingTimeInterval(-86_400 * 29)
             )
             context.insert(leo)

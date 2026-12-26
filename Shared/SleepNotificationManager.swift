@@ -140,7 +140,6 @@ final class SleepNotificationManager {
         let context = modelContext ?? SharedModelContainer.shared.container.mainContext
         let descriptor = FetchDescriptor<Baby>(
             sortBy: [
-                SortDescriptor(\.sortOrder, order: .forward),
                 SortDescriptor(\.createdAt, order: .forward)
             ]
         )

@@ -47,7 +47,6 @@ final class CloudKitSyncManager {
         static let name = "name"
         static let birthDate = "birthDate"
         static let colorToken = "colorToken"
-        static let sortOrder = "sortOrder"
         static let trackDiapers = "trackDiapers"
         static let trackPumping = "trackPumping"
         static let trackNursing = "trackNursing"
@@ -714,7 +713,6 @@ final class CloudKitSyncManager {
         record[BabyField.name] = baby.name as CKRecordValue
         record[BabyField.birthDate] = baby.birthDate as CKRecordValue?
         record[BabyField.colorToken] = baby.colorToken as CKRecordValue
-        record[BabyField.sortOrder] = Int64(baby.sortOrder) as CKRecordValue
         record[BabyField.trackDiapers] = Int64(baby.trackDiapers ? 1 : 0) as CKRecordValue
         record[BabyField.trackPumping] = Int64(baby.trackPumping ? 1 : 0) as CKRecordValue
         record[BabyField.trackNursing] = Int64(baby.trackNursing ? 1 : 0) as CKRecordValue
@@ -948,9 +946,6 @@ final class CloudKitSyncManager {
             existing.name = (record[BabyField.name] as? String) ?? existing.name
             existing.birthDate = record[BabyField.birthDate] as? Date
             existing.colorToken = (record[BabyField.colorToken] as? String) ?? existing.colorToken
-            if let sortOrder = record[BabyField.sortOrder] as? Int64 {
-                existing.sortOrder = Int(sortOrder)
-            }
             if let trackDiapers = record[BabyField.trackDiapers] as? Int64 {
                 existing.trackDiapers = trackDiapers != 0
             }
@@ -978,16 +973,11 @@ final class CloudKitSyncManager {
         // If the user only has an untouched first-launch default placeholder, replace it with the incoming baby.
         removeUntouchedPlaceholderBabiesIfNeeded()
 
-        let existingBabies = (try? modelContext.fetch(FetchDescriptor<Baby>())) ?? []
-        let fallbackSort = (existingBabies.map(\.sortOrder).max() ?? -1) + 1
-        let sortOrder = (record[BabyField.sortOrder] as? Int64).map(Int.init) ?? fallbackSort
-
         let baby = Baby(
             id: babyID,
             name: (record[BabyField.name] as? String) ?? "",
             birthDate: record[BabyField.birthDate] as? Date,
             colorToken: (record[BabyField.colorToken] as? String) ?? BabyColor.amber.rawValue,
-            sortOrder: sortOrder,
             createdAt: (record[BabyField.createdAt] as? Date) ?? Date(),
             trackDiapers: ((record[BabyField.trackDiapers] as? Int64) ?? 0) != 0,
             trackPumping: ((record[BabyField.trackPumping] as? Int64) ?? 0) != 0,

@@ -61,7 +61,6 @@ final class Baby {
     var name: String = ""
     var birthDate: Date?
     var colorToken: String = BabyColor.amber.rawValue
-    var sortOrder: Int = 0
     var createdAt: Date = Date()
     var trackDiapers: Bool = false
     var trackPumping: Bool = false
@@ -130,7 +129,6 @@ final class Baby {
         name: String = "",
         birthDate: Date? = nil,
         colorToken: String = BabyColor.amber.rawValue,
-        sortOrder: Int = 0,
         createdAt: Date = Date(),
         trackDiapers: Bool = false,
         trackPumping: Bool = false,
@@ -148,7 +146,6 @@ final class Baby {
         self.name = name
         self.birthDate = birthDate
         self.colorToken = colorToken
-        self.sortOrder = sortOrder
         self.createdAt = createdAt
         self.trackDiapers = trackDiapers
         self.trackPumping = trackPumping

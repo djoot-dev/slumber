@@ -25,7 +25,7 @@ enum BabyProfileStore {
     static let babyDisplayOrderKey = "slumberBabyDisplayOrder"
 
     /// Per-device preferred order of baby IDs stored in the shared App Group container.
-    /// Keeps each caregiver's ordering local without overwriting CloudKit `sortOrder`.
+    /// Keeps each caregiver's ordering local and independent across devices.
     static var babyDisplayOrder: [UUID] {
         get {
             guard let raw = userDefaults.array(forKey: babyDisplayOrderKey) as? [String] else {

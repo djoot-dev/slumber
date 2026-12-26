@@ -81,12 +81,11 @@ final class TrackingManager {
     // MARK: - Babies & Migration
 
     /// Ensures at least one `Baby` exists (migrating legacy `BabyProfileStore.birthDate` and any
-    /// orphaned `TrackingEvent` rows) and returns all babies ordered by `sortOrder` then `createdAt`.
+    /// orphaned `TrackingEvent` rows) and returns all babies ordered by per-device display order then `createdAt`.
     @discardableResult
     func fetchBabies() throws -> [Baby] {
         let descriptor = FetchDescriptor<Baby>(
             sortBy: [
-                SortDescriptor(\.sortOrder, order: .forward),
                 SortDescriptor(\.createdAt, order: .forward)
             ]
         )
@@ -97,8 +96,7 @@ final class TrackingManager {
             let migratedBaby = Baby(
                 name: "",
                 birthDate: BabyProfileStore.birthDate,
-                colorToken: BabyColor.amber.rawValue,
-                sortOrder: 0
+                colorToken: BabyColor.amber.rawValue
             )
             modelContext.insert(migratedBaby)
             babies = [migratedBaby]
@@ -152,14 +150,11 @@ final class TrackingManager {
         trackNursing: Bool = false,
         trackBottle: Bool = false
     ) throws -> Baby {
-        let existing = try fetchBabies()
-        let nextOrder = (existing.map(\.sortOrder).max() ?? -1) + 1
         let now = Date()
         let baby = Baby(
             name: name.trimmingCharacters(in: .whitespacesAndNewlines),
             birthDate: birthDate,
             colorToken: color.rawValue,
-            sortOrder: nextOrder,
             createdAt: now,
             trackDiapers: trackDiapers,
             trackPumping: trackPumping,

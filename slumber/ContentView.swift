@@ -8,10 +8,7 @@ struct ContentView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.openURL) private var openURL
 
-    @Query(sort: [
-        SortDescriptor(\Baby.sortOrder, order: .forward),
-        SortDescriptor(\Baby.createdAt, order: .forward)
-    ])
+    @Query(sort: \Baby.createdAt, order: .forward)
     private var fetchedBabies: [Baby]
 
     @State private var babyOrder: [UUID] = BabyProfileStore.babyDisplayOrder

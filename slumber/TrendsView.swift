@@ -12,10 +12,7 @@ struct TrendsView: View {
         var id: String { rawValue }
     }
 
-    @Query(sort: [
-        SortDescriptor(\Baby.sortOrder, order: .forward),
-        SortDescriptor(\Baby.createdAt, order: .forward)
-    ])
+    @Query(sort: \Baby.createdAt, order: .forward)
     private var fetchedBabies: [Baby]
 
     @State private var babyOrder: [UUID] = BabyProfileStore.babyDisplayOrder
