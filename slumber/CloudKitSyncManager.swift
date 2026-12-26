@@ -80,8 +80,14 @@ final class CloudKitSyncManager {
 
     private(set) var iCloudAccountAvailable = false
     private(set) var isSyncing = false
+    private(set) var hasCompletedInitialSync = false
     var shareStatusBannerMessage: String?
     var shareErrorMessage: String?
+
+    /// Returns true on cold launch for any shared baby until the initial CloudKit refresh finishes.
+    func isAwaitingInitialRefresh(for baby: Baby) -> Bool {
+        baby.isShared && !hasCompletedInitialSync
+    }
 
     private func beginSync() {
         activeSyncCount += 1
@@ -143,9 +149,7 @@ final class CloudKitSyncManager {
         ensureEnginesInitialized()
 
         Task {
-            await refreshAccountStatus()
-            await enqueueLocalChangesAndSync()
-            await fetchAllRemoteChanges()
+            await performFullRefresh(markInitialSyncComplete: true)
         }
     }
 
@@ -155,9 +159,7 @@ final class CloudKitSyncManager {
             return
         }
         Task {
-            await refreshAccountStatus()
-            await enqueueLocalChangesAndSync()
-            await fetchAllRemoteChanges()
+            await performFullRefresh(markInitialSyncComplete: false)
         }
     }
 
@@ -169,10 +171,20 @@ final class CloudKitSyncManager {
         await fetchAllRemoteChanges()
     }
 
-    /// Performs a full two-way sync including direct zone fetches for shared babies so pull-to-refresh
-    /// recovers even if an incremental `CKSyncEngine` change token fell behind.
+    /// Performs a full two-way sync including direct zone fetches for shared babies so both
+    /// automatic refreshes and pull-to-refresh recover even if an incremental `CKSyncEngine` change token fell behind.
     func forceFullSync() async {
         ensureEnginesInitialized()
+        await performFullRefresh(markInitialSyncComplete: true)
+    }
+
+    private func performFullRefresh(markInitialSyncComplete: Bool) async {
+        defer {
+            if markInitialSyncComplete {
+                hasCompletedInitialSync = true
+            }
+        }
+
         await refreshAccountStatus()
         guard iCloudAccountAvailable else { return }
 
@@ -181,7 +193,10 @@ final class CloudKitSyncManager {
 
         await enqueueLocalChangesAndSync()
         await fetchAllRemoteChanges()
+        await refreshSharedZonesDirectly()
+    }
 
+    private func refreshSharedZonesDirectly() async {
         let babies = (try? modelContext.fetch(FetchDescriptor<Baby>())) ?? []
         var didRemoveRevoked = false
         for baby in babies where !baby.isOwnedByCurrentUser {

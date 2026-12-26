@@ -67,6 +67,16 @@ struct ContentView: View {
         babies.first
     }
 
+    private func isLoading(_ baby: Baby) -> Bool {
+        cloudSync.isAwaitingInitialRefresh(for: baby)
+    }
+
+    private func isLoading(event: TrackingEvent) -> Bool {
+        let targetBaby = event.baby ?? (babies.count <= 1 ? primaryBaby : nil)
+        guard let targetBaby else { return false }
+        return isLoading(targetBaby)
+    }
+
     private var refreshedEvents: [TrackingEvent] {
         // Reading lastRefreshDate ensures scenePhase foregrounding re-evaluates derived state.
         _ = lastRefreshDate
@@ -172,6 +182,7 @@ struct ContentView: View {
                         ),
                         volumeUnit: volumeUnit,
                         isToggling: togglingBabyIDs.contains(baby.id),
+                        isLoading: isLoading(baby),
                         onToggleSleep: {
                             Task {
                                 await toggleSleep(for: baby)
@@ -444,6 +455,7 @@ struct ContentView: View {
 
     private func singleBabyPredictionCard(for baby: Baby) -> some View {
         let accent = baby.accentColor
+        let loading = isLoading(baby)
         return TimelineView(.periodic(from: .now, by: 60)) { context in
             if let prediction = SleepPredictionEngine.predict(
                 from: sleepEvents(for: baby),
@@ -451,8 +463,10 @@ struct ContentView: View {
                 referenceDate: context.date
             ) {
                 populatedPredictionCard(prediction, baby: baby, accent: accent, referenceDate: context.date)
+                    .slumberSkeleton(loading)
             } else {
                 emptyPredictionCard(for: baby)
+                    .slumberSkeleton(loading)
             }
         }
     }
@@ -650,10 +664,12 @@ struct ContentView: View {
                                         .font(.subheadline.weight(.bold))
                                         .monospacedDigit()
                                         .foregroundStyle(SlumberTheme.textPrimary)
+                                        .slumberSkeleton(isLoading(baby))
 
                                     Text("· \(summary.sessionCount) sessions")
                                         .font(.caption)
                                         .foregroundStyle(SlumberTheme.textSecondary)
+                                        .slumberSkeleton(isLoading(baby))
                                 }
 
                                 if baby.hasQuickTrackers {
@@ -703,6 +719,7 @@ struct ContentView: View {
                                         }
                                     }
                                     .padding(.leading, 19)
+                                    .slumberSkeleton(isLoading(baby))
                                 }
                             }
                             .padding(.horizontal, 14)
@@ -738,6 +755,7 @@ struct ContentView: View {
                                 accent: accent
                             )
                         }
+                        .slumberSkeleton(primaryBaby.map(isLoading) ?? false)
                     } else {
                         let diaperCounts = todayDiaperCounts(
                             for: primaryBaby.map { events(ofType: .diaper, for: $0) } ?? [],
@@ -806,6 +824,7 @@ struct ContentView: View {
                                 )
                             }
                         }
+                        .slumberSkeleton(primaryBaby.map(isLoading) ?? false)
                     }
                 }
             }
@@ -921,7 +940,39 @@ struct ContentView: View {
     @ViewBuilder
     private var recentHistoryRows: some View {
         let eventsToDisplay = displayedHistoryEvents
-        if eventsToDisplay.isEmpty {
+        let isEmptyAndLoading = eventsToDisplay.isEmpty && babies.contains(where: isLoading)
+        if isEmptyAndLoading {
+            VStack(spacing: 10) {
+                ForEach(0..<3, id: \.self) { _ in
+                    HStack(spacing: 12) {
+                        Circle()
+                            .fill(SlumberTheme.elevatedControl)
+                            .frame(width: 34, height: 34)
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(verbatim: "Sleep Session")
+                                .font(.subheadline.weight(.semibold))
+                            Text(verbatim: "Today · 1h 20m")
+                                .font(.caption)
+                        }
+                        Spacer()
+                        Text(verbatim: "1h 20m")
+                            .font(.subheadline.weight(.bold))
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 14)
+                    .background(
+                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            .fill(SlumberTheme.cardBackground)
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            .strokeBorder(SlumberTheme.cardBorder, lineWidth: 1)
+                    )
+                }
+            }
+            .slumberSkeleton(true)
+            .slumberListRow(insets: EdgeInsets(top: 5, leading: 16, bottom: 32, trailing: 16))
+        } else if eventsToDisplay.isEmpty {
             VStack(spacing: 10) {
                 Image(systemName: historyFilter == .diaper ? "drop" : (historyFilter == .nursing ? "heart" : (historyFilter == .pump ? "waterbottle" : "moon.zzz")))
                     .font(.title)
@@ -952,6 +1003,7 @@ struct ContentView: View {
             ForEach(eventsToDisplay) { event in
                 let isLast = event.id == eventsToDisplay.last?.id
                 let babyIndex = babies.firstIndex(where: { $0.id == event.baby?.id })
+                let eventLoading = isLoading(event: event)
                 Button {
                     selectedEvent = event
                 } label: {
@@ -963,18 +1015,21 @@ struct ContentView: View {
                     )
                 }
                 .buttonStyle(.plain)
+                .slumberSkeleton(eventLoading)
                 .slumberListRow(
                     insets: EdgeInsets(top: 5, leading: 16, bottom: isLast ? 32 : 5, trailing: 16)
                 )
-                .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                    Button(role: .destructive) {
-                        Task {
-                            await deleteEvent(event)
+                .swipeActions(edge: .trailing, allowsFullSwipe: !eventLoading) {
+                    if !eventLoading {
+                        Button(role: .destructive) {
+                            Task {
+                                await deleteEvent(event)
+                            }
+                        } label: {
+                            Label("Delete", systemImage: "trash")
                         }
-                    } label: {
-                        Label("Delete", systemImage: "trash")
+                        .tint(SlumberTheme.destructive)
                     }
-                    .tint(SlumberTheme.destructive)
                 }
             }
         }
@@ -1236,6 +1291,7 @@ private struct BabyHeroCard: View {
     @Binding var bottleDraft: Int
     let volumeUnit: VolumeUnit
     let isToggling: Bool
+    let isLoading: Bool
     let onToggleSleep: () -> Void
     let onResumeLastSleep: () -> Void
     let onLogDiaper: (DiaperKind) -> Void
@@ -1307,15 +1363,19 @@ private struct BabyHeroCard: View {
             cardHeader
 
             statusContent
+                .slumberSkeleton(isLoading)
 
             if isMultiBaby {
                 inlinePredictionStrip
+                    .slumberSkeleton(isLoading)
             }
 
             actionButtons
+                .slumberSkeleton(isLoading)
 
             if shouldShowQuickTrackers {
                 quickTrackersSection
+                    .slumberSkeleton(isLoading)
             }
         }
         .padding(isMultiBaby ? 16 : 20)
@@ -1326,7 +1386,7 @@ private struct BabyHeroCard: View {
         .overlay(
             RoundedRectangle(cornerRadius: isMultiBaby ? 22 : 24, style: .continuous)
                 .strokeBorder(
-                    activeSleep != nil ? accent.border : SlumberTheme.cardBorder,
+                    (!isLoading && activeSleep != nil) ? accent.border : SlumberTheme.cardBorder,
                     lineWidth: 1
                 )
         )
@@ -1370,15 +1430,29 @@ private struct BabyHeroCard: View {
                     Capsule(style: .continuous)
                         .fill(accent.tint)
                 )
+                .slumberSkeleton(isLoading)
             } else {
                 Image(systemName: statusIcon)
                     .font(.title3.weight(.semibold))
                     .foregroundStyle(accent.color)
+                    .slumberSkeleton(isLoading)
 
-                Text(baby.hasName ? "\(baby.trimmedName) · \(statusLabel)" : statusLabel)
+                if baby.hasName {
+                    Text(baby.trimmedName)
+                        .font(.headline.weight(.semibold))
+                        .foregroundStyle(accent.color)
+                        .lineLimit(1)
+                    Text("·")
+                        .font(.headline.weight(.semibold))
+                        .foregroundStyle(accent.color.opacity(0.6))
+                        .slumberSkeleton(isLoading)
+                }
+
+                Text(statusLabel)
                     .font(.headline.weight(.semibold))
                     .foregroundStyle(accent.color)
                     .lineLimit(1)
+                    .slumberSkeleton(isLoading)
 
                 Spacer()
 
@@ -1386,6 +1460,7 @@ private struct BabyHeroCard: View {
                     Text("Started \(activeSleep.startTime.formatted(date: .omitted, time: .shortened))")
                         .font(.subheadline)
                         .foregroundStyle(SlumberTheme.textSecondary)
+                        .slumberSkeleton(isLoading)
                 }
             }
         }
@@ -2358,12 +2433,46 @@ private struct EventHistoryRow: View {
     }
 }
 
+private struct SlumberSkeletonModifier: ViewModifier {
+    let active: Bool
+    @State private var isPulsing = false
+
+    func body(content: Content) -> some View {
+        content
+            .redacted(reason: active ? .placeholder : [])
+            .opacity(active ? (isPulsing ? 0.55 : 0.9) : 1)
+            .allowsHitTesting(!active)
+            .onAppear {
+                updateAnimation(for: active)
+            }
+            .onChange(of: active) { _, newValue in
+                updateAnimation(for: newValue)
+            }
+    }
+
+    private func updateAnimation(for active: Bool) {
+        if active {
+            withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) {
+                isPulsing = true
+            }
+        } else {
+            withAnimation(.easeOut(duration: 0.2)) {
+                isPulsing = false
+            }
+        }
+    }
+}
+
 private extension View {
     func slumberListRow(insets: EdgeInsets) -> some View {
         self
             .listRowInsets(insets)
             .listRowBackground(Color.clear)
             .listRowSeparator(.hidden)
+    }
+
+    func slumberSkeleton(_ active: Bool) -> some View {
+        modifier(SlumberSkeletonModifier(active: active))
     }
 }
 
